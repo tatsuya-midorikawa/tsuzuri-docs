@@ -206,7 +206,7 @@ $"pending={pending} step={stitched} lossy={lossy_ok}"
 | `Utf8String.clone` | `ref utf8string -> utf8string` | 共有借用 | なし | バイト列を複製して新しい所有値を返す（$O(n)$） |
 | `Utf8String.of_str` | `ref string -> utf8string` | 共有借用 | 孤立サロゲートでトラップ | UTF-16 の `string` を UTF-8 へ符号化（SIMD 対応、$O(n)$） |
 
-`from_bytes` は入力配列の所有権を受け取るため、結果が `None` であった場合も元の配列を再利用することはできません。`of_str` に外部由来の `string` を渡す際は、あらかじめ `String.is_well_formed` で確認するか `String.to_well_formed` で孤立サロゲートを置換してください。
+`from_bytes` は入力配列の所有権を受け取るため、結果が `None` であった場合も元の配列を再利用することはできません。`of_str` に外部由来の `string` を渡す際は、あらかじめ `String.is_well_formed` で確認するか `String.to_well_formed` で孤立サロゲートを置換してください（定数評価中も孤立サロゲートを含む場合は `const evaluation trapped: unpaired surrogate in Utf8String.of_str` で停止します）。
 
 逆方向の `utf8string` から `string` への変換（[`String.from_utf8`](string.md)・`str`・文字列補間・`Display`）は、入力が整形式 UTF-8 であることが型不変条件で保証されているため、構造の再検証を省略する高速単一パスデコーダ（SIMD レーン独立リダクションによる UTF-16 コード単位数算出、全バイト ASCII 時は直接 Latin-1 `memcpy` または SSO 格納）で実行されます。また、`Os.decode`・`IO.try_gets`・`Cbor.decode` などの `[ubyte]` → `string` 入力境界も中間 `utf8string` を確保せず単一パスで検証・変換します。
 
