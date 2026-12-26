@@ -13,7 +13,7 @@
 
 ## 引数の順序
 
-[標準ライブラリの設計規約](../conventions.md)において、`Int` モジュールは数式・数値演算の免除カテゴリに属し、オペランドは数式どおり左から右の順序（`Int.select cond when_true when_false`、`Int.checked_sub left right`、`Int.clamp value low high`、`Int.rotate_left value amount`、`Int.checked_pow base exp`）で受け取ります。
+[標準ライブラリの設計規約](../conventions.md)では、`Int` モジュールは数式・数値演算の免除カテゴリに属し、オペランドは数式どおり左から右の順序（`Int.select cond when_true when_false`、`Int.checked_sub left right`、`Int.clamp value low high`、`Int.rotate_left value amount`、`Int.checked_pow base exp`）で受け取ります。
 
 ## オーバーフロー処理モデルの選択
 

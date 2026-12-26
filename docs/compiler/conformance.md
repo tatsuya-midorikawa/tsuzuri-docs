@@ -67,7 +67,7 @@ first.length
 | `check-warning CODE ...` | `tsuzuri check` が終了コード `0` となり、指定の警告を含むこと |
 | `stdout "TEXT"` | ネイティブの `-O0` と `-O3` の双方で `tsuzuri run` の標準出力が `TEXT` と完全に一致すること |
 | `trap kind=K [line=N] [stdout "TEXT"]` | `-O0` と `-O3` の双方で実行時トラップが発生し、指定のトラップ種別・行番号が報告されること |
-| `tests-pass N` | ネイティブおよび `wasm32` の `-O0` / `-O3` において `tsuzuri test --json` が `N` 件合格・失敗 0 件となること |
+| `tests-pass N` | ネイティブおよび `wasm32` の `-O0` / `-O3` で `tsuzuri test --json` が `N` 件合格・失敗 0 件となること |
 
 CLI サブコマンド自体の終了コードや生成ファイルを検証する場合は `// cli: <引数>` を記述し、`exit N`・`stdout-has`・`stderr-has`・`file-has`・`deterministic`（同一入力からのバイト一致検証）を組み合わせて検証します。また、`// targets: native` で対象ターゲットを限定できます。
 

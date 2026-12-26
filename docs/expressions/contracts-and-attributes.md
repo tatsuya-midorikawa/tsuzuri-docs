@@ -1,6 +1,6 @@
 # コントラクトと属性
 
-Tsuzuri は、関数の事前条件・事後条件をコードとして明記する**動的コントラクト（`@requires`・`@ensures`）**および**静的リファインメントコントラクト（`@refines`・`@returns`）**と、定数化・ゼロコストノミナル型・オーバーフロー検査・インライン展開／コールド経路制御・CPU 命令セット振り分け・ターゲットごとの宣言の選択・静的効果検証・ビットパック／列指向コンテナ生成・FFI メモリ配置などをコンパイラに指示する **23 種類の組み込み属性**を提供します。コントラクトと効果表明は、コンパイル時の内蔵ソルバー証明、実行時検査、プロパティベーステスト、および外部 SMT ソルバーによる形式証明まで一貫した仕組みで統合されています。
+Tsuzuri は、関数の事前条件・事後条件をコードとして明記する**動的コントラクト（`@requires`・`@ensures`）**および**静的リファインメントコントラクト（`@refines`・`@returns`）**と、定数化・ゼロコストノミナル型・オーバーフロー検査・インライン展開／コールド経路制御・CPU 命令セット振り分け・ターゲットごとの宣言の選択・静的エフェクト検証・ビットパック／列指向コンテナ生成・FFI メモリ配置などをコンパイラに指示する **23 種類の組み込み属性**を提供します。コントラクトとエフェクト属性は、コンパイル時の内蔵ソルバー検証、実行時チェック、プロパティベーステスト、および外部 SMT ソルバーによる形式証明まで一貫した仕組みで統合されています。
 
 ## 要点
 
@@ -32,7 +32,7 @@ clamp 0 8 20
 - **評価時点**: `@requires` は関数入口で上から順に評価され、偽なら `contract requires failed` でトラップします。`@ensures` は戻り値をラムダ引数（`\r -> ...`、不要なら `\_ -> ...`）に束縛して関数出口の合流ブロックで上から順に評価され、偽なら `contract ensures failed` でトラップします。通常の末尾返却だけでなく、[早期リターン（`return`）](./functions.md#早期リターンreturn)で抜ける経路でも必ず `@ensures` が評価されます。
 - **純粋性と不変性（`E1033`）**: コントラクトの条件式は `pure def` と同じ純粋性規則を満たす `bool` 式でなければならず、かつ引数や戻り値を書き換える操作（再代入、`ref mut` 借用、`mut` 引数関数への受け渡しなど）はすべて `E1033`（`contract_writes`）で禁止されます。また、`@requires`・`@ensures`・`@old` の条件式内部に `return` を書くことは `E1023` で拒否されます。これにより `off` と `check` で関数の計算結果が変わらないことが保証されます。
 - **`@old (式)` による入口値の参照**: `@ensures` の内部に限り、`@old (xs[0])` のように書くことで、可変スライスや `ref mut` 引数が関数本体で書き換えられる前の「入口時点の値」を参照できます。`@old` は数値や `bool` などのフラット `Copy` 型の式のみを受け取り、入れ子にはできません（違反は `E1033`）。
-- **適用対象と制約**: 通常の `def`、`pure def`、`export` / `private`、`def rec`、`@cpu` 関数、ジェネリック関数（`<const ...>` 定数パラメータ付き関数を含む）に記述できます。一方、`const def`、型クラスの `instance` メソッドや既定実装、カリー化の途中段階で返される内側ラムダ、および参照（`ref T`）を含む戻り値型の `@ensures` には記述できません（`E1033`）。また `@ensures` を持つ再帰関数は出口検査を行うため自己末尾呼び出しのループ化が行われません（`@requires` のみであれば末尾再帰最適化は維持されます）。
+- **適用対象と制約**: 通常の `def`、`pure def`、`export` / `private`、`def rec`、`@cpu` 関数、ジェネリック関数（`<const ...>` 定数パラメータ付き関数を含む）に記述できます。一方、`const def`、型クラスの `instance` メソッドや既定実装、カリー化の途中段階で返される内側ラムダ、および参照（`ref T`）を含む戻り値型の `@ensures` には記述できません（`E1033`）。また `@ensures` を持つ再帰関数は出口検査するため自己末尾呼び出しのループ化が行われません（`@requires` のみであれば末尾再帰最適化は維持されます）。
 
 ### コントラクトの 4 モードと CLI 連携
 
@@ -54,7 +54,7 @@ clamp 0 8 20
 
 トップレベル関数（`const def` を含む）の本体の先頭行には、動的コントラクト `@requires`・`@ensures` と並記して、コンパイル時の内蔵ソルバーで静的に証明される **`@refines <bool式>`**（静的入口条件）および **`@returns \<結果名> -> <bool式>`**（静的出口条件）を記述できます。
 
-動的コントラクトと異なり、未証明時はコンパイルエラー `E1003` となり、どの `--contracts` モードでも実行時検査命令を生成しません。自己末尾再帰のループ化と `own` 引数の無複製ムーブを維持したまま、`@no_trap` 検査や配列境界チェック・除算・`@checked` のトラップ除去に直結します。構文・コード例・部分適用規則（`E1005`）・ツール連携の詳細は[リファインメント型と `@newtype`](../types/refinement-types.md#静的リファインメントコントラクト-refines-と-returns)を参照してください。
+動的コントラクトと異なり、未証明時はコンパイルエラー `E1003` となり、どの `--contracts` モードでも実行時チェック命令を生成しません。自己末尾再帰のループ化と `own` 引数のゼロコピームーブを維持したまま、`@no_trap` 検査や配列境界チェック・除算・`@checked` のトラップ除去に直結します。構文・コード例・部分適用ルール（`E1005`）・ツール連携の詳細は[リファインメント型と `@newtype`](../types/refinement-types.md#静的リファインメントコントラクト-refines-と-returns)を参照してください。
 
 ---
 
@@ -84,8 +84,8 @@ Tsuzuri で使用可能な全 23 属性と、同じく `@` で始まる関連記
 | `@c_layout` | `record` 宣言の前 | フィールドを宣言順・C 標準アライメント（または `pack = N`）で配置 | `E0002`, `E1008` |
 | `@packed(U)` | `record` 宣言の前 | 符号なし基底整数 `U`（`i8u`..`i128u`）上に LSB 起点でビット幅フィールドを密配置（[レコード](../types/records.md#整数基底ビットパックレコードpacked)） | `E0002`, `E1003`, `E1010` |
 | `@bits(W)` | `@packed(U)` レコードのフィールド型注釈の後ろ | フィールドの論理ビット幅 `W` を明示指定 | `E0002`, `E1010` |
-| `@soa` | `record` 宣言の前 | 不透明な列指向（SoA）随伴コンテナ `<Name>Soa` と操作群を自動導出（[レコード](../types/records.md#列指向structure-of-arrays随伴コンテナsoa)） | `E0002`, `E1016`, `E1022` |
-| `@newtype` | `type` 宣言の前 | 基底型と同一のゼロコスト物理レイアウトを持つノミナル不透明型・リファインメント型を定義し、随伴関数 `make`・`try_make`・`get`・`get_ref` を自動生成（[リファインメント型と `@newtype`](../types/refinement-types.md#ノミナルリファインメント型-newtype)） | `E0002`, `E1008`, `E1016`, `E1022`, `E1025` |
+| `@soa` | `record` 宣言の前 | オペークな列指向（SoA）コンテナ `<Name>Soa` と操作関数群を自動生成（[レコード](../types/records.md#列指向structure-of-arraysコンテナsoa)） | `E0002`, `E1016`, `E1022` |
+| `@newtype` | `type` 宣言の前 | 基底型と同一のゼロコスト物理レイアウトを持つノミナルなオペーク型・リファインメント型を定義し、関連関数 `make`・`try_make`・`get`・`get_ref` を自動生成（[リファインメント型と `@newtype`](../types/refinement-types.md#ノミナルリファインメント型-newtype)） | `E0002`, `E1008`, `E1016`, `E1022`, `E1025` |
 | `@json "name"` | `record` フィールド・`union` ケースの前 | `deriving (Encode, Decode)` が入出力する JSON キー名・タグ名を変更 | `E0002`, `E1025` |
 | `@alias name` | `.tc` ファイルのトップレベル独立行 | コンピュテーション式ビルダーに小文字始まりの別名（`name { ... }`）を追加 | `E0002`, `E1018` |
 
@@ -263,7 +263,7 @@ $"{runtime_kind ()}:{String.len (separator ())}"
 
 ---
 
-## 静的効果表明（@no_alloc・@no_copy・@no_trap・@terminates）
+## 静的エフェクト検証（@no_alloc・@no_copy・@no_trap・@terminates）
 
 これら 4 つの属性は、関数本体およびそこから推移的に呼び出されるすべての処理が「特定の効果を起こさないこと」をコンパイラに静的検証させます。生成される機械語は属性の有無で一切変化しません。違反が見つかると、原因となった式と呼び出し経路を添えて `E1031` が報告されます。
 
@@ -286,12 +286,12 @@ rolling_hash [1, 2, 3]
 
 | 属性 | 禁止される操作（検出されると `E1031`） | 許可される主な操作 |
 | --- | --- | --- |
-| `@no_alloc` | `new`、`Array.init`、環境確保を伴うクロージャ生成・部分適用、文字列連結・補間、再帰共用体構築、64 KiB 超のリテラル、暗黙コピー、`tzroutine` 起動、無印 `extern` | 既存バッファへの書き込み、64 KiB 以下でその場読み取りのみのリテラル、スカラー演算 |
+| `@no_alloc` | `new`、`Array.init`、環境確保を伴うクロージャ生成・部分適用、文字列連結・補間、再帰共用体構築、64 KiB 超のリテラル、暗黙コピー、`tzroutine` 起動、`@trusted` 未指定の `extern` | 既存バッファへの書き込み、64 KiB 以下でその場読み取りのみのリテラル、スカラー演算 |
 | `@no_copy` | 配列 `[T]` やリスト `[\|T\|]` を含む値の要素数比例の暗黙ディープコピー（`W1006` 相当箇所） | `ref` による借用、`Array.copy` / `List.copy` による**明示的**コピー（ただし `alloc` には該当） |
-| `@no_trap` | 0 または `-1` でないリテラル以外の整数除算、未証明の添字・スライス、非リテラルステップの `for`、`@checked`、`assert`、`Array.get` 等のトラップしうる関数、無印 `extern` | `0 ..< xs.length` や明示的な `if 0 <= i && i < xs.length` 分岐内の配列添字、`if xs.length >= 16 then xs[h & 15]` のように長さの下限に収まるマスク・`ubyte` の添字（[配列](../stdlib/collections/array.md)の境界検査の除去と同じ証明）、静的リファインメント（`{ v: T \| P }`・`@newtype`・`@refines`・`@returns`）から内蔵ソルバーが証明した範囲内添字・非ゼロかつ非 `MIN / -1` 除数・非負長さ・非オーバーフロー `@checked` 算術、`while i <= xs.length - 16` の中の `Simd.load xs i` のように範囲内と証明された [Simd](../stdlib/numeric/simd.md) の読み書き、`while pos >= 0 && pos <= xs.length - 8` の中の `Bytes.load_u64_le pos xs`・`ref xs[pos ..< pos + 8]` のように範囲内と証明された [Bytes](../stdlib/encoding/bytes.md) の読み書きとスライス、配列全体の排他スライスへの変換（`ref mut [T..]` を受け取る関数へ `ref mut xs` を渡す）、`Array.try_item`、`Array.prefetch_read`・`Array.prefetch_write`、網羅された `match` |
-| `@terminates` | `while` / `while let` ループ、利用者定義 `Iterator` の `for ... in`、直接・相互再帰、チャネル・ロック・ネットワーク `accept` 等の外部事象待機、無印 `extern` | 整数範囲 `for`、配列・リスト・`Vec`・文字列に対する有界な `for x in`、早期リターン `return`、`IO.puts` |
+| `@no_trap` | 0 または `-1` でないリテラル以外の整数除算、未証明の添字・スライス、非リテラルステップの `for`、`@checked`、`assert`、`Array.get` 等のトラップしうる関数、`@trusted` 未指定の `extern` | `0 ..< xs.length` や明示的な `if 0 <= i && i < xs.length` 分岐内の配列添字、`if xs.length >= 16 then xs[h & 15]` のように長さの下限に収まるマスク・`ubyte` の添字（[配列](../stdlib/collections/array.md)の境界検査の除去と同じ証明）、静的リファインメント（`{ v: T \| P }`・`@newtype`・`@refines`・`@returns`）から内蔵ソルバーが証明した範囲内添字・非ゼロかつ非 `MIN / -1` 除数・非負長さ・非オーバーフロー `@checked` 算術、`while i <= xs.length - 16` の中の `Simd.load xs i` のように範囲内と証明された [Simd](../stdlib/numeric/simd.md) の読み書き、`while pos >= 0 && pos <= xs.length - 8` の中の `Bytes.load_u64_le pos xs`・`ref xs[pos ..< pos + 8]` のように範囲内と証明された [Bytes](../stdlib/encoding/bytes.md) の読み書きとスライス、配列全体の排他スライスへの変換（`ref mut [T..]` を受け取る関数へ `ref mut xs` を渡す）、`Array.try_item`、`Array.prefetch_read`・`Array.prefetch_write`、網羅された `match` |
+| `@terminates` | `while` / `while let` ループ、利用者定義 `Iterator` の `for ... in`、直接・相互再帰、チャネル・ロック・ネットワーク `accept` 等の外部事象待機、`@trusted` 未指定の `extern` | 整数範囲 `for`、配列・リスト・`Vec`・文字列に対する有界な `for x in`、早期リターン `return`、`IO.puts` |
 
-なお、語彙的早期リターン `return` 自体は `alloc`・`copy`・`trap`・`diverge` のいずれの効果も追加せず、確保を行わない `Iterator.next` とループ本体による `for ... in` は `@no_alloc` を通過します。同様に、所有値引数を取る名前付き関数（利用者の `def`・ジェネリック `def`・組み込み関数）を `Array` / `List` の既定読み取りコールバックへ渡す際の引数適合アダプタも捕捉環境を持たない直接呼び出しとして生成されるため、`alloc` 効果を追加せず `@no_alloc` を通過します（関数本体が確保する場合や部分適用は `E1031`）。高階関数に効果属性を付けた場合、引数として受け取ったコールバック関数の効果は**呼び出し箇所**で検査されます。そのため、コールバック引数を呼ぶ効果属性付き関数を未適用の関数値としてレコードに格納したり返却したりすると、呼び出し側を追跡できなくなるため `E1031`（`effect_unknown_callee`）で拒否されます。また、一度も実体化されないジェネリック関数や `const def` に付けた場合は `W1008` で通知されます。
+なお、早期リターン `return` 自体は `alloc`・`copy`・`trap`・`diverge` のいずれの効果も追加せず、確保を行わない `Iterator.next` とループ本体による `for ... in` は `@no_alloc` を通過します。同様に、所有値引数を取る名前付き関数（利用者の `def`・ジェネリック `def`・組み込み関数）を `Array` / `List` の既定読み取りコールバックへ渡す際の引数適合アダプタも捕捉環境を持たない直接呼び出しとして生成されるため、`alloc` 効果を追加せず `@no_alloc` を通過します（関数本体が確保する場合や部分適用は `E1031`）。高階関数に効果属性を付けた場合、引数として受け取ったコールバック関数の効果は**呼び出し箇所**で検査されます。そのため、コールバック引数を呼ぶ効果属性付き関数を未適用の関数値としてレコードに格納したり返却したりすると、呼び出し側を追跡できなくなるため `E1031`（`effect_unknown_callee`）で拒否されます。また、一度も実体化されないジェネリック関数や `const def` に付けた場合は `W1008` で通知されます。
 
 ---
 
@@ -310,16 +310,16 @@ record PacketHeader { tag: i8u, length: i32u }
 extern "crc32_buf" def c_crc32 :: ref [i8u] -> i32u
 ```
 
-- **`@trusted [性質...]`**: `extern` 関数・`extern type`・`extern class`・`extern category` の直前に置き、ホスト側の実装コントラクトを人間が監査済みであることを記録します（未付与の外部宣言は `--warn untrusted-extern` や `tsuzuri audit` で `W1010` の対象になります）。`extern` 関数では同じ行に `pure`・`no_alloc`・`no_copy`・`no_trap`・`terminates` を列挙することで、対応する `pure def` や効果表明付き関数からの呼び出しが許可されます（配置や性質名の誤りは `E1037`）。
+- **`@trusted [性質...]`**: `extern` 関数・`extern type`・`extern class`・`extern category` の直前に置き、ホスト側の実装コントラクトを人間が監査済みであることを記録します（未付与の外部宣言は `--warn untrusted-extern` や `tsuzuri audit` で `W1010` の対象になります）。`extern` 関数では同じ行に `pure`・`no_alloc`・`no_copy`・`no_trap`・`terminates` を列挙することで、対応する `pure def` やエフェクト属性付き関数からの呼び出しが許可されます（配置や性質名の誤りは `E1037`）。
 - **`@link("名前")` / `@link(framework = "名前")`**: 明示リンク名を持つ `extern "symbol" def`、C データシンボル（`extern "symbol" view def`）、または `export` でない `extern class`（シンボルはクラスオブジェクトの `OBJC_CLASS_$_<実行時名>`）の直前に高々 1 つ配置します。そのシンボルが最終成果物へ到達したときに限り、ネイティブリンク引数へ `-l<名前>`、または macOS の `-framework <名前>` を自動付与します（CLI の `-l` / `--framework` と重複する指定は自動的に重複排除されます）。構文誤りは `E0002`（`link_attribute_syntax`）、対象外宣言への付与は `E0002`（`misplaced_link_attribute`）、非 macOS ネイティブターゲットでの `framework` 到達は `E2000`（`link_framework_target`）、WebAssembly での到達は `E2000`（`link_attribute_wasm`）となります。到達した `extern class` は Objective-C の使用なので、macOS 以外のターゲットでは先に `E1008`（`abi_apple_only`・`abi_native_only`）になります。
-- **`@weak`**: Apple ターゲット（macOS Arm64）において、明示リンク名を持つ `extern "symbol" def`、`Maybe` を返す C データシンボル、または `extern class`（実行時クラス名文字列は省略可能で、省略時は型名が使用される）の直前に置き、対象シンボルを Mach-O の weak import にします。実行環境の OS バージョンにシンボルが存在しない場合、関数呼び出しおよびクラス参照では `the weak symbol '<sym>' is not available on this system` を出力してトラップし、データシンボルの読み取りでは安全に `None` を返します。引数指定は `E0002`（`weak_attribute_syntax`）、対象外宣言への付与は `E0002`（`misplaced_weak_attribute`）、リンク名なしの関数は `E1008`（`weak_needs_symbol`）、`Maybe` 以外のデータシンボルは `E1008`（`weak_data_symbol_result`）、`@trusted no_trap` との併用は `E1037`（`trusted_no_trap_weak`）となり、非 Apple ターゲットや WebAssembly で到達した場合は `E1008`（`abi_apple_only` / `abi_native_only`）になります（[Objective-C 連携](../compiler/objective-c.md)）。
+- **`@weak`**: Apple ターゲット（macOS Arm64）では、明示リンク名を持つ `extern "symbol" def`、`Maybe` を返す C データシンボル、または `extern class`（実行時クラス名文字列は省略可能で、省略時は型名が使用される）の直前に置き、対象シンボルを Mach-O の weak import にします。実行環境の OS バージョンにシンボルが存在しない場合、関数呼び出しおよびクラス参照では `the weak symbol '<sym>' is not available on this system` を出力してトラップし、データシンボルの読み取りでは安全に `None` を返します。引数指定は `E0002`（`weak_attribute_syntax`）、対象外宣言への付与は `E0002`（`misplaced_weak_attribute`）、リンク名なしの関数は `E1008`（`weak_needs_symbol`）、`Maybe` 以外のデータシンボルは `E1008`（`weak_data_symbol_result`）、`@trusted no_trap` との併用は `E1037`（`trusted_no_trap_weak`）となり、非 Apple ターゲットや WebAssembly で到達した場合は `E1008`（`abi_apple_only` / `abi_native_only`）になります（[Objective-C 連携](../compiler/objective-c.md)）。
 - **`@returns_retained` / `@returns_not_retained`**: Objective-C オブジェクトを返す `extern` 関数、または `extern class` / `extern category` のメソッド宣言の直前に置き、戻り値オブジェクトの参照カウント規約を明示します。`@returns_retained` は呼び出し側が所有権を受け取る `+1` 戻り値（Clang の `NS_RETURNS_RETAINED` 相当）、`@returns_not_retained` は受領直後に `objc_retain` を行う `+0` 戻り値を表します（省略時は `extern` 関数が `+0`、メソッドが Cocoa のメソッドファミリ規則に従います）。重複や同時指定は `E0002`（`returns_retained_conflict`）、対象外宣言への付与は `E0002`（`misplaced_returns_retained_attribute`）、オブジェクト以外の戻り値型への付与は `E1008`（`objc_returns_retained_not_object`）です（[Objective-C 連携](../compiler/objective-c.md)）。
 - **`@count(位置, 型)`**: `extern` 関数の 1 始まり引数位置にあるバッファ引数（`ref [T]`、`ref mut [T..]`、`ref string`、`ref utf8string`）に対し、C 関数へ渡す要素数引数の型を `i32`・`i32u`・`i64`（既定）・`i64u`、または省略の `none` から指定します（誤りは `E1008` / `E0002`）。
 - **`@c_layout` / `@c_layout(pack = N)`**: `record` 宣言の直前に置き、フィールドを宣言順かつ C 標準アライメント（`pack = N` では `1`・`2`・`4`・`8`・`16` バイト上限）で配置します。`string` や `bool`、型パラメータを含むレコードには指定できません（`E1008`）。
 
 ### @json（JSON シリアライズ名のカスタマイズ）
 
-`deriving (Encode, Decode)` を持つレコードのフィールドや共用体のケースの前に `@json "キー名"` を置くと、Tsuzuri 上の識別子を変えずに JSON 入出力時のキー名・タグ名だけを変更できます（`Encode` / `Decode` の導出がない型や名前の重複は `E1025`）。
+`deriving (Encode, Decode)` を持つレコードのフィールドや共用体のケースの前に `@json "キー名"` を置くと、Tsuzuri 上の識別子を変えずに JSON 入出力時のキー名・タグ名だけを変更できます（`Encode` / `Decode` の `deriving` 指定がない型や名前の重複は `E1025`）。
 
 ```tsuzuri run=%7B%22user_id%22%3A7%2C%22name%22%3A%22Ann%22%7D%20%22done%22
 record User { @json "user_id" id: i64, name: string } deriving (Encode, Decode)

@@ -30,7 +30,7 @@ match answer with
 
 ## 標準インスタンス（比較・表示・ハッシュ）
 
-`Result<'a, 'e>` は、標準ライブラリの宣言に付けた `deriving (Eq, Ord, Display, Hash)` によって、利用者の共用体の[自動導出](../../types/type-classes.md#自動導出-deriving)と同じ規則のインスタンスを持ちます。
+`Result<'a, 'e>` は、標準ライブラリの宣言に付けた `deriving (Eq, Ord, Display, Hash)` によって、利用者の共用体の[自動実装](../../types/type-classes.md#自動実装-deriving)と同じ規則のインスタンスを持ちます。
 
 | クラス | 条件 | 動作 |
 | --- | --- | --- |
@@ -46,7 +46,7 @@ $"{parsed} {failed} {parsed < failed} {parsed == Ok 42}"
 ```
 
 - 浮動小数点のペイロードは `f64` の比較規則のままで、`nan = 0.0 / 0.0` として `Ok nan == Ok nan` は `false`、`Ok (-0.0) == Ok 0.0` は `true` です。ケースが違えば宣言順だけで決まります。
-- `Result` をフィールドやペイロードに持つレコード・共用体の `deriving`、`Map`・`Set`・`HashMap`・`HashSet` のキーにもそのまま使えます。`Default` はないため、`Result` のフィールドを持つ型は `Default` を導出できません（`E1025`）。
+- `Result` をフィールドやペイロードに持つレコード・共用体の `deriving`、`Map`・`Set`・`HashMap`・`HashSet` のキーにもそのまま使えます。`Default` はないため、`Result` のフィールドを持つ型は `Default` を自動実装できません（`E1025`）。
 - 比較演算子はオペランドを共有借用するだけで、比較の後も値をムーブできます。
 - `instance Eq<Result<T, E>>` のように同じクラスのインスタンスを利用者が書くと、標準インスタンスと重なり `E1016`（`overlapping_instance`）になります。
 - トップレベルの結果式が `Result` の値で、両方のペイロードが `Display` を持てば、その表示が出力されます。

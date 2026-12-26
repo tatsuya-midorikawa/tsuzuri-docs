@@ -1,12 +1,12 @@
 # Iter
 
-`Iter` は、組み込み型クラス `Iterator<Self, Item>`（`Iterator.next :: ref mut Self -> Maybe<Item>`）に基づくスタック値イテレータの生成子、バイト列・文字列のゼロコピー走査イテレータ、アダプタ、および終端消費関数を提供するオプトイン標準モジュールです。
+`Iter` は、組み込み型クラス `Iterator<Self, Item>`（`Iterator.next :: ref mut Self -> Maybe<Item>`）に基づくスタック値イテレータの生成関数、バイト列・文字列のゼロコピー走査イテレータ、アダプタ、および終端消費関数を提供するオプトイン標準モジュールです。
 
 クロージャ環境で生産者を型消去する [`Seq<'a>`](./seq.md) とは異なり、`Iter` の各イテレータは状態をスタック上の値レコードとしてインプレース保持し、コンパイル時の単相化（モノモーフィゼーション）によって具体型の `next` 関数への直接呼び出しループへ展開されます。そのため、ヒープアロケーション **0 回**・間接呼び出し **0 回**でパイプライン変換やテキスト分割・トークン走査を記述できます。`Iter` は名前を参照したプログラムにのみ読み込まれるオプトインの予約標準モジュール（`std/Iter.tz`）であり、同名のユーザーモジュールは `E1011` となります。
 
 ## 要点
 
-- スタック値生成子 **7 関数**、バイト列・文字列のゼロコピー／ゼロアロケーション走査 **9 関数**、アダプタ **9 関数**、ステップ進行・終端消費・収集 **12 関数**の計 **37 公開関数**と **24 個の具体イテレータ型**を提供します。
+- スタック値イテレータ生成関数 **7 関数**、バイト列・文字列のゼロコピー／ゼロアロケーション走査 **9 関数**、アダプタ **9 関数**、ステップ進行・終端消費・収集 **12 関数**の計 **37 公開関数**と **24 個の具体イテレータ型**を提供します。
 - 組み込みプロトコル `Iterator<Self, Item>`（メソッド `Iterator.next :: ref mut Self -> Maybe<Item>`）ではイテレータ型 `Self` が要素型 `Item` を一意に決定します。`dyn Iterator` による動的ディスパッチは行わず、記述するとコンパイル時に `E1028` となります。
 - `for pattern in iter do body` は値渡しでイテレータを消費し（非 `Copy` 型は `break` 脱出時を含めループ終了時に 1 回だけ `Drop`）、`for pattern in ref mut iter do body` は呼び出し元のイテレータ状態をインプレースで進めるため `break` 後も残りの要素を読み進められます（共有参照 `ref Self` の反復は `E1005`）。
 - 公開される全 24 個のイテレータレコード型はいずれもオペークであり、モジュール外からの直接構築・フィールドアクセス・レコード分解・レコード更新は `E1022` となります。
@@ -16,7 +16,7 @@
 
 ## 基本的な使い方
 
-生成子とアダプタをパイプライン `|>` で連結し、`for ... in` ループや `Iter.fold`・`Iter.to_array` などの終端関数で消費します。アダプタ段では計算もヒープアロケーションも発生せず、終端で 1 要素ずつインプレースに状態が進みます。
+生成関数とアダプタをパイプライン `|>` で連結し、`for ... in` ループや `Iter.fold`・`Iter.to_array` などの終端関数で消費します。アダプタ段では計算もヒープアロケーションも発生せず、終端で 1 要素ずつインプレースに状態が進みます。
 
 ```tsuzuri run=sum=100%20head=10%20next=20%20lines=alpha/beta
 let sum =
@@ -49,7 +49,7 @@ $"sum={sum} head={head} next={after_break} lines={lines}"
 - **単一イテレータのアダプタ・終端関数**: 個数・ステップ幅・インデックス・コールバック・初期アキュムレータが先に並び、対象の `iter` が最後です（例: `Iter.take count iter`、`Iter.step_by step iter`、`Iter.map transform iter`、`Iter.filter predicate iter`、`Iter.fold folder state iter`、`Iter.nth index iter`、`Iter.next (ref mut iter)`）。
 - **2 つのイテレータを結合するアダプタ**: `Iter.chain first iter` と `Iter.zip first iter` は自然な左右順で先行・左辺の `first` を第 1 引数、後続・右辺の `iter` を最後の引数に取ります。
 - **既存ベクタへの収集**: `Iter.collect_into iter (ref mut output)` は、読み取られる `iter` を先、書き換えられる出力先 `output: ref mut Vec<'a>` を最後の引数に置きます。借用を持つ要素（`Iter.slice` の要素 `ref 'a` など）も格納でき、その借用は `output` の所有者が保持するものとして扱われます。そのため、`output` を使い終わるまで元データを書き換えられず（`E1014`）、`output` が元データより長く生きることもできません（`E1013`）。
-- **生成子とデリミタ走査**: デリミタ（区切り）を取る `Iter.split_byte sep bytes`・`Iter.split_bytes sep bytes`・`Iter.split_utf8 sep text`・`Iter.split_ranges sep text` はすべて区切り `sep` を第 1 引数、走査対象の `bytes` / `text` を最後の引数に置きます。また `Iter.repeat_n count value` は回数 `count` が先、`Iter.unfold step state` は遷移コールバック `step` が先で初期状態 `state` が最後、`Iter.range start finish` は半開区間 `[start, finish)` の境界順です（`Iter.empty()` は 0 引数生成子です）。
+- **生成関数とデリミタ走査**: デリミタ（区切り）を取る `Iter.split_byte sep bytes`・`Iter.split_bytes sep bytes`・`Iter.split_utf8 sep text`・`Iter.split_ranges sep text` はすべて区切り `sep` を第 1 引数、走査対象の `bytes` / `text` を最後の引数に置きます。また `Iter.repeat_n count value` は回数 `count` が先、`Iter.unfold step state` は遷移コールバック `step` が先で初期状態 `state` が最後、`Iter.range start finish` は半開区間 `[start, finish)` の境界順です（`Iter.empty()` は 0 引数生成関数です）。
 
 ```tsuzuri run=[12,%2024,%2036]
 let mut out: Vec<i64> = Vec.with_cap 4
@@ -112,9 +112,9 @@ let rest = Iter.to_array stepped
 $"custom={sum_counter 1 5} first_two={a},{b} rest={rest}"
 ```
 
-## 生成子とゼロコピー文字列・バイト列走査
+## 生成関数とゼロコピー文字列・バイト列走査
 
-### スタック値生成子の概要
+### スタック値イテレータ生成関数の概要
 
 - **`Iter.empty()`**: 要素を 1 つも返さない空イテレータ `EmptyIter<'a>` を生成します（0 引数関数のため括弧を密着させます）。
 - **`Iter.once value`** / **`Iter.repeat_n count value`**: `Copy<'a>` 要素を 1 回または `count` 回（`count <= 0` のときは 0 回）生成します。
@@ -155,8 +155,8 @@ $"drain={drained} rem={Vec.len (ref stack)} csv={csv_parts} u8chars={u8_len} u16
 ## アダプタ・終端消費とゼロアロケーション検証
 
 - **`Iter.step_by step iter`**: 先頭要素（インデックス 0）を返したあと、`step` 個おきに要素を返します。`step <= 0` を渡すとアサーションによりトラップします。
-- **`Iter.filter predicate iter`・`Iter.any`・`Iter.all`・`Iter.find`**: 要素を不要にコピー・移動しないよう、述語は共有参照 `ref 'a -> bool` を受け取ります。`any` は最初の `true`、`all` は最初の `false`、`find` は最初の一致で即座に短絡終了（ショートサーキット）します。
-- **借用イテレータ・lending イテレータへの `filter`・`filter_map`**: `Iter.filter`・`Iter.filter_map` は見つけた要素を次のステップへ持ち越さないので、借用イテレータ（`Iter.slice` など）にも lending イテレータにも重ねられます。`Iter.slice` の要素は `ref 'a` なので、`Iter.filter` の述語は `ref (ref 'a)` を受け取り、要素の値を読むには `deref` を 2 回書きます。
+- **`Iter.filter predicate iter`・`Iter.any`・`Iter.all`・`Iter.find`**: 要素を不要にコピー・移動しないよう、条件関数は共有参照 `ref 'a -> bool` を受け取ります。`any` は最初の `true`、`all` は最初の `false`、`find` は最初の一致で即座に短絡終了（ショートサーキット）します。
+- **借用イテレータ・lending イテレータへの `filter`・`filter_map`**: `Iter.filter`・`Iter.filter_map` は見つけた要素を次のステップへ持ち越さないので、借用イテレータ（`Iter.slice` など）にも lending イテレータにも重ねられます。`Iter.slice` の要素は `ref 'a` なので、`Iter.filter` の条件関数は `ref (ref 'a)` を受け取り、要素の値を読むには `deref` を 2 回書きます。
 - **`Iter.zip first iter`**: 左右を 1 要素ずつロックステップで進め、どちらかが `None` を返した時点で終了します（`first` が `Some` を返し `iter` が `None` を返した場合、そのステップの `first` 要素は消費済みになります）。
 - **`Iter.nth index iter`**: 0 始まりの `index` 番目の要素を返し、`index < 0` のときは `iter` を 1 ステップも進めずに `Maybe.None` を返します。
 
@@ -180,7 +180,7 @@ $"count={count} last={last} tail={Vec.len (ref tail)} evens={deref picked[0] + d
 
 ### `@no_alloc` と `Alloc` によるゼロアロケーション検証
 
-クロージャフィールドを持たない生成子・走査・アダプタ（`range`・`slice`・`lines_bytes`・`split_byte`・`take`・`skip`・`step_by`・`enumerate`・`chain`・`zip` など）は静的に `@no_alloc` を満たします（`split_byte` は `Bytes.find_from` 経由で 16B SIMD スキャンを使用します）。また関数値を受け取る `unfold`・`map`・`filter`・`filter_map`・`fold` も、捕捉を持たないラムダや非エスケープのインラインコールバックを用いた飽和呼び出し（`|>` パイプライン形式を含む）では実行時のヒープアロケーション **0 回**で動作します。
+クロージャフィールドを持たない生成関数・走査・アダプタ（`range`・`slice`・`lines_bytes`・`split_byte`・`take`・`skip`・`step_by`・`enumerate`・`chain`・`zip` など）は静的に `@no_alloc` を満たします（`split_byte` は `Bytes.find_from` 経由で 16B SIMD スキャンを使用します）。また関数値を受け取る `unfold`・`map`・`filter`・`filter_map`・`fold` も、捕捉を持たないラムダや非エスケープのインラインコールバックを用いた全引数を渡す呼び出し（`|>` パイプライン形式を含む）では実行時のヒープアロケーション **0 回**で動作します。
 
 ```tsuzuri project=iter_zero_alloc file=ZeroAllocTest.tz
 test "Iter の生成・ゼロコピー走査・アダプタ・終端集計はヒープ確保 0 回で動作する" =
@@ -234,14 +234,14 @@ test "Iter の生成・ゼロコピー走査・アダプタ・終端集計はヒ
 | `Iter.StepBy<'it>` | `'a` | `Iter.step_by` | 先頭および以後 `step` 個おきの要素を返すアダプタ |
 | `Iter.Enumerate<'it>` | `(i64 * 'a)` | `Iter.enumerate` | 0 始まりインデックスとの組 `(index, item)` を返すアダプタ |
 | `Iter.MapIter<'it, 'a, 'b>` | `'b` | `Iter.map` | 各要素に関数を遅延適用するアダプタ |
-| `Iter.Filter<'it, 'a>` | `'a` | `Iter.filter` | 共有参照述語を満たす要素のみを通過させるアダプタ |
+| `Iter.Filter<'it, 'a>` | `'a` | `Iter.filter` | 共有参照の条件関数を満たす要素のみを通過させるアダプタ |
 | `Iter.FilterMap<'it, 'a, 'b>` | `'b` | `Iter.filter_map` | `Maybe.Some` を返した変換結果のみを通過させるアダプタ |
 | `Iter.Chain<'first, 'it>` | `'a` | `Iter.chain` | 2 つの同要素型イテレータを直列連結するアダプタ |
 | `Iter.Zip<'first, 'it>` | `('a * 'b)` | `Iter.zip` | 2 つのイテレータをロックステップで組にするアダプタ |
 
 ## 公開関数一覧（全 37 関数）
 
-### スタック値生成子（7 関数）
+### スタック値イテレータ生成関数（7 関数）
 
 | 関数 | 型シグネチャ | 計算量 | 説明 |
 | --- | --- | --- | --- |

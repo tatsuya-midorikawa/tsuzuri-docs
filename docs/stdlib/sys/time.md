@@ -38,7 +38,7 @@ def main :: unit -> i32 = \() ->
     0
 ```
 
-精密なマイクロベンチマークの統計計測には、単発の `mono` 差分ではなく較正・ウォームアップ・最適化防止を備えた [`Bench`](../testing/bench.md) と `tsuzuri bench` を使用してください。
+精密なマイクロベンチマークの統計計測には、単発の `mono` 差分ではなくキャリブレーション・ウォームアップ・最適化防止を備えた [`Bench`](../testing/bench.md) と `tsuzuri bench` を使用してください。
 
 ## 時間単位組み込みと `tzroutine` タイマー
 

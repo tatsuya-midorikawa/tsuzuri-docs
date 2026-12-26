@@ -100,12 +100,12 @@ if String.len (config_dir ()) > 0 then "ok" else "empty"
 | --- | --- | --- |
 | `@requires` / `@ensures` | 関数本体の先頭 | 事前条件・事後条件の動的コントラクト記述（`run`・`test` での実行時検査および `prove` での SMT 証明） |
 | `@refines` / `@returns` | 関数本体の先頭 | コンパイル時の内蔵ソルバーで証明する静的リファインメントコントラクト（実行時コスト 0、`@no_trap` とトラップ除去に連動） |
-| `@newtype` | `type` | 基底型と同一のゼロコスト物理レイアウトを持つノミナル不透明型・リファインメント型を定義 |
-| `@no_alloc` / `@no_copy` / `@no_trap` / `@terminates` | トップレベル `def` | 関数の効果上限の静的表明（違反時は `E1031`、コード生成自体は変化しない） |
+| `@newtype` | `type` | 基底型と同一のゼロコスト物理レイアウトを持つノミナルなオペーク型・リファインメント型を定義 |
+| `@no_alloc` / `@no_copy` / `@no_trap` / `@terminates` | トップレベル `def` | 関数のエフェクト上限の静的検証（違反時は `E1031`、コード生成自体は変化しない） |
 | `@trusted [pure no_alloc ...]` | `extern def` / `extern type` | 人間がコントラクトを確認した外部宣言の記録と効果解析への性質付与 |
 | `@c_layout` / `@c_layout(pack = N)` | `record` | C 構造体とバイト単位で一致するフィールド配置・パディングを指定（`N` は `1`・`2`・`4`・`8`・`16`） |
 | `@count(pos, kind)` | `extern def` | `pos` 番目のスライス・文字列引数の長さ引数の整数幅（`i32`・`i32u`・`i64`・`i64u`）または省略（`none`）を指定 |
-| `@json "name"` | `record` フィールド / `union` ケース | `Encode` / `Decode` 自動導出時の JSON キー名・タグ名をカスタマイズ |
+| `@json "name"` | `record` フィールド / `union` ケース | `Encode` / `Decode` `deriving` 指定時の JSON キー名・タグ名をカスタマイズ |
 | `@alias name` | `.tc` ビルダーファイル | コンピュテーション式ビルダーの小文字別名を定義 |
 
 ## `Tsuzuri.toml` によるプロジェクト設定

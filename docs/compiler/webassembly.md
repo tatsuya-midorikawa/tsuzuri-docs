@@ -101,7 +101,7 @@ WebAssembly のオプション機能は、実行エンジンの互換性を損�
 
 ### 3. `threads`（Web Worker / 共有メモリ並列処理）
 
-`wasm32` モジュールにおいて共有線形メモリ（`SharedArrayBuffer`）と WebAssembly アトミック命令を有効化し、`Parallel.*`・`Atomic`・`Mutex`・`DataChannel` を複数の Worker スレッド上で並列実行します（`tzroutine`・`Channel`・WASI・`--allocator host` とは排他です）。
+`wasm32` モジュールで共有線形メモリ（`SharedArrayBuffer`）と WebAssembly アトミック命令を有効化し、`Parallel.*`・`Atomic`・`Mutex`・`DataChannel` を複数の Worker スレッド上で並列実行します（`tzroutine`・`Channel`・WASI・`--allocator host` とは排他です）。
 
 `.wasm` と `--emit bindings-js` の両方に `--wasm-feature threads` を付けてビルドすると、ブラウザ向けの Worker プール管理グルーが出力されます。
 

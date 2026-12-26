@@ -139,7 +139,7 @@ IO.puts sizes
 
 Safetensors は「先頭 8 バイトのリトルエンディアン JSON ヘッダー長 + UTF-8 JSON ヘッダー（最大 100 MB） + 連続データバッファ」で構成されるゼロコピー指向のフォーマットです。
 
-- **デコードと単一エントリ検査（`decode_archive` / `inspect_entry`）**: JSON ヘッダーが `{` で始まるオブジェクトであること、重複キーがないこと、各エントリの `dtype`・`shape`・`data_offsets` が整合し、かつ全テンソルのデータ区間がデータバッファ全体を**隙間も重なりもなく被覆**していることを厳格に検査します。`inspect_entry name bytes` はバイト配列の所有権を奪わず借用のまま同じ検証を行い、指定名テンソルの `Header`（`data_offset` を含む）を取得します。
+- **デコードと単一エントリ検査（`decode_archive` / `inspect_entry`）**: JSON ヘッダーが `{` で始まるオブジェクトであること、重複キーがないこと、各エントリの `dtype`・`shape`・`data_offsets` が整合し、かつ全テンソルのデータ区間がデータバッファ全体を**隙間も重なりもなく被覆**していることを厳格に検査します。`inspect_entry name bytes` はバイト配列の所有権を奪わず借用のまま同じ検証し、指定名テンソルの `Header`（`data_offset` を含む）を取得します。
 - **エンコード（`TensorCodec.Safetensors` / `TensorCodec.SafetensorsWith metadata`）**: 要素アライメントの大きい型から順（同一サイズ内ではテンソル名の UTF-8 辞書順）に配置し、JSON ヘッダー末尾を空白で 8 バイト境界にパディングして出力します。重複名・`__metadata__` というテンソル名・不正な文字列は `InvalidHeader` となります。
 - **対応 `dtype`**: `BOOL`・`U8`・`I8`・`I16`・`U16`・`F16`・`I32`・`U32`・`F32`・`F64`・`I64`・`U64` の 12 種を読み書きします。`BF16` などの未対応 dtype を含むファイルも `Archive` のインデックス構築自体は成功し、該当エントリを取り出そうとした時点で `UnsupportedDtype` を返します（複素数テンソルの書き出しも `UnsupportedDtype` となります）。
 

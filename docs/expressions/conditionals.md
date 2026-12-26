@@ -113,7 +113,7 @@ match value with
 
 ## 両分岐における所有権の合流規則
 
-Tsuzuri の所有権チェッカーは、`if` 式の全分岐が終了して合流する地点において、外側の変数の所有権状態と借用状態を静的に統合します。
+Tsuzuri の所有権チェッカーは、`if` 式の全分岐が終了して合流する地点では、外側の変数の所有権状態と借用状態を静的に統合します。
 
 ### 1. 片方の分岐でのムーブと再代入による回復
 
@@ -170,7 +170,7 @@ chosen.length
 | `Bool.unlikely` | `own bool -> bool` | 入力の真偽値をそのまま返し、`false` が高頻度であることを伝える | `call i1 @llvm.expect.i1(i1 %x, i1 false)` |
 
 - **セマンティクス不変**: `-O0`〜`-O3`・`-Os`・`-Oz` およびネイティブ・WebAssembly の全ターゲットで完全な恒等関数として動作し、返却値・式の評価順序・`&&` や `||` の短絡評価を一切変更しません。LLVM の最適化パスが `if`・`while`・`&&`・`||` の条件分岐へ分岐重み（`branch_weights`）を自動伝播させ、未使用の翻訳単位には `@llvm.expect.i1` 宣言を出力しません。
-- **純粋性・効果属性・定数評価との互換性**: 純粋かつ非トラップであるため、`pure def`、全効果表明属性（`@no_alloc`・`@no_copy`・`@no_trap`・`@terminates`）、および `const` / `const def` でのコンパイル時評価でそのまま使用できます。またパイプライン `cond |> Bool.unlikely` や高階関数渡し（`Array.map Bool.likely` など）にも対応します。
+- **純粋性・効果属性・定数評価との互換性**: 純粋かつ非トラップであるため、`pure def`、全エフェクト属性（`@no_alloc`・`@no_copy`・`@no_trap`・`@terminates`）、および `const` / `const def` でのコンパイル時評価でそのまま使用できます。またパイプライン `cond |> Bool.unlikely` や高階関数渡し（`Array.map Bool.likely` など）にも対応します。
 - **ブランチレス選択との使い分け**: 両辺を無条件に評価して条件選択命令を生成する `Int.select` とは異なり、`Bool.likely`・`Bool.unlikely` は短絡分岐を維持します。スローパスの本体を投機実行したくない `if` や `while` の条件に適用してください。
 
 ```tsuzuri run=127

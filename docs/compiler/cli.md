@@ -47,7 +47,7 @@ flowchart TD
 | `tsuzuri check` | コード生成を行わず構文・型・所有権・公開 ABI・モジュール規則を高速に検査（`--target` で別のターゲットのソースも検査） |
 | `tsuzuri run` | `Main.tz` をビルドして即座に実行（トラップ位置報告が既定で有効） |
 | `tsuzuri test` | `test` 宣言または `///` 内のドキュメント例（`--doc`）を別プロセスで検証 |
-| `tsuzuri bench` | `bench` 宣言を別プロセス・`-O3` で反復較正し実行時間や確保数を計測 |
+| `tsuzuri bench` | `bench` 宣言を別プロセス・`-O3` で反復回数を自動調整し実行時間や確保数を計測 |
 | `tsuzuri fmt` | `.tz`・`.tt`・`.tc` ファイルを意味を変えずに整形（`--check` で差分検査） |
 | `tsuzuri fix` | 診断の自動修正案を検証付きで適用 |
 | `tsuzuri doc` | `///` ドキュメントコメントから公開 API の Markdown リファレンスを生成 |
@@ -63,7 +63,7 @@ flowchart TD
 | `tsuzuri watch` | 読み込んだソースやマニフェストの変更を監視し `check`・`build`・`test` を再実行 |
 | `tsuzuri serve` | 単一プロジェクト向けの常駐ビルドサーバーを起動・状態確認・停止（macOS / Linux / Windows） |
 | `tsuzuri kg` | プロジェクトの知識グラフ（`target/tz/kg`）の構築・検証・削除・出力・照会・影響分析・図表生成 |
-| `tsuzuri find` | 型シグネチャから標準ライブラリやプロジェクトの関数・定数・構築子を検索 |
+| `tsuzuri find` | 型シグネチャから標準ライブラリやプロジェクトの関数・定数・コンストラクタを検索 |
 | `tsuzuri explain` | 診断の `kind` またはエラーコード（`E1012` など）の原因と修正例を表示 |
 | `tsuzuri guide` | AI エージェント向けの言語ガイド・標準ライブラリ索引・`AGENTS.md` / `llms.txt` を出力 |
 | `tsuzuri bindgen` | C ヘッダーファイルを解析し ABI 互換の `extern` モジュールを自動生成（`--winmd` は Win32 のメタデータ、`--objc` は macOS SDK の Objective-C のヘッダーから） |
@@ -151,7 +151,7 @@ tsuzuri new demo --namespace Acme::Demo
 
 既定では `Tsuzuri.toml`、`Main.tz`、`.gitignore` に加え、AI エージェントが言語仕様とプロジェクト構造を即座に把握するための `AGENTS.md` と `llms.txt`（英語）を生成します。`--no-agent-files` を指定すると後半の 2 ファイルを省略します。
 
-`--namespace` を省略した場合はディレクトリ名から PascalCase の名前空間を導出します。
+`--namespace` を省略した場合はディレクトリ名から PascalCase の名前空間を自動設定します。
 
 ```toml
 [package]
@@ -187,7 +187,7 @@ tsuzuri fetch vendor/geometry-core-1.2.0.tzlib
 
 ### `tsuzuri publish`
 
-パッケージをレジストリへ公開するための事前検証を行い、`index/<name>.json` に追記すべき JSON エントリを標準出力へ書き出します（インデックスリポジトリ自体の書き換えや `git push` は行いません）。公開の形は、git の commit を指す項目と、`.tzlib` の URL を指す項目の 2 つです。
+パッケージをレジストリへ公開するための事前検証し、`index/<name>.json` に追記すべき JSON エントリを標準出力へ書き出します（インデックスリポジトリ自体の書き換えや `git push` は行いません）。公開の形は、git の commit を指す項目と、`.tzlib` の URL を指す項目の 2 つです。
 
 ```sh
 tsuzuri publish geometry-core --git https://example.org/geometry-core.git --rev 0123456789abcdef0123456789abcdef01234567
@@ -265,11 +265,11 @@ tsuzuri test demo --affected HEAD~1
 - **整数オーバーフロー検査**: `test` では既定で `--overflow-report` 相当の検査が有効になり、テスト中に暗黙の整数折り返しが発生するとそのテストを失敗として報告します。ハッシュ計算などで折り返しが意図通りである場合は `Int.wrapping_add` 等を使うか、`--allow-overflow` を指定して警告表示のみに留めます。
 - **カバレッジと影響テスト抽出**: `--coverage PATH`（ネイティブ専用）は合格したテストが通過した行・関数カバレッジを LCOV 形式で書き出します。`--affected BASE` は知識グラフの差分解析を用いて、`BASE`（Git リビジョン・ディレクトリ・知識グラフ）からの変更が到達しうるテストのみを選別して実行します。
 - **個別テストのデバッグビルド**: `tsuzuri test demo --index N -g -o PATH` を実行すると、テスト `N` 単体のデバッグ情報付きランナーバイナリを `PATH` に生成して停止します。生成されたバイナリに引数 `0` を渡して LLDB 等で起動できます（[デバッグ](./debugging.md) を参照）。
-- **ドキュメントテスト（`--doc`）**: `tsuzuri test --doc demo`（または標準ライブラリ全体を検査する `tsuzuri test --doc std`）は、`///` ドキュメントコメント内の ```` ```tsuzuri ```` コードブロックを 1 件ずつ検証します。`run=...`（出力照合）、`test`（内部テスト実行）、`fails=E1003`（期待エラーコード照合）、無印（型検査通過）、`ignore`（スキップ）に対応し、フェンス記法の不備は実行前に `E2011`、例の失敗は `E2006` として報告します。`@cfg` でターゲットから除かれる宣言の例は集めません。ソースがすべてほかのターゲットのディレクトリにあるパッケージでは、`--list` を含めて例は 0 件です（詳細は [ドキュメントコメント](../modules/doc-comments.md) を参照）。
+- **ドキュメントテスト（`--doc`）**: `tsuzuri test --doc demo`（または標準ライブラリ全体を検査する `tsuzuri test --doc std`）は、`///` ドキュメントコメント内の ```` ```tsuzuri ```` コードブロックを 1 件ずつ検証します。`run=...`（出力照合）、`test`（内部テスト実行）、`fails=E1003`（期待エラーコード照合）、属性なし（型検査通過）、`ignore`（スキップ）に対応し、フェンス記法の不備は実行前に `E2011`、例の失敗は `E2006` として報告します。`@cfg` でターゲットから除かれる宣言の例は集めません。ソースがすべてほかのターゲットのディレクトリにあるパッケージでは、`--list` を含めて例は 0 件です（詳細は [ドキュメントコメント](../modules/doc-comments.md) を参照）。
 
 ### `tsuzuri bench`
 
-`bench "名前" = 本体` 宣言を 1 件ずつ独立したネイティブプロセスで計測します（既定は `-O3`）。1 標本あたり 10 ms 以上になるまで反復回数を倍々に較正し、ウォームアップ 1 標本を捨てたうえで、`--samples N`（既定 11、最大 1,000）標本における 1 反復あたりの中央値・最小値・最大値を出力します。速度に対する合否閾値は設けません。
+`bench "名前" = 本体` 宣言を 1 件ずつ独立したネイティブプロセスで計測します（既定は `-O3`）。1 サンプルあたり 10 ms 以上になるまで反復回数を倍々に自動調整（キャリブレーション）し、ウォームアップ 1 サンプルを捨てたうえで、`--samples N`（既定 11、最大 1,000）サンプルでの 1 反復あたりの中央値・最小値・最大値を出力します。速度に対する合否閾値は設けません。
 
 ```sh
 tsuzuri bench benches/ --samples 21
@@ -313,7 +313,7 @@ tsuzuri fix app/
 tsuzuri fix app/ --applicability likely --json
 ```
 
-プロジェクト全体を解析し、指定した確度（既定は意味を変えない機械的修正 `certain` のみ。`--applicability likely` で推奨修正も含め、`--applicability maybe` は `--dry-run` 併用時のみプレビュー可能）の修正案を最大 5 ラウンドまで反復適用します。各ラウンド後にメモリ上で再検査を行い、エラーが増加する場合や無エラーのプロジェクトで警告が増加する場合は、どのファイルも書き換えずに `E2008`（`fix_verification_failed`）で安全に停止します。書き換え対象はルートパッケージ自身のソースファイルのみで、依存パッケージや `Tsuzuri.toml` は変更しません。
+プロジェクト全体を解析し、指定した確度（既定は意味を変えない機械的修正 `certain` のみ。`--applicability likely` で推奨修正も含め、`--applicability maybe` は `--dry-run` 併用時のみプレビュー可能）の修正案を最大 5 ラウンドまで反復適用します。各ラウンド後にメモリ上で再検査し、エラーが増加する場合や無エラーのプロジェクトで警告が増加する場合は、どのファイルも書き換えずに `E2008`（`fix_verification_failed`）で安全に停止します。書き換え対象はルートパッケージ自身のソースファイルのみで、依存パッケージや `Tsuzuri.toml` は変更しません。
 
 ### `tsuzuri doc`
 
@@ -434,7 +434,7 @@ tsuzuri serve --stop demo
 
 ### `tsuzuri find`
 
-型シグネチャを手がかりに、標準ライブラリ全体（および `--project DIR` 指定時は対象プロジェクト内）の関数・定数・`extern`・レコードフィールド読み出し・共用体ケース構築子を検索します。
+型シグネチャを手がかりに、標準ライブラリ全体（および `--project DIR` 指定時は対象プロジェクト内）の関数・定数・`extern`・レコードフィールド読み出し・共用体ケースコンストラクタを検索します。
 
 ```sh
 tsuzuri find 'ref [i64] -> i64'

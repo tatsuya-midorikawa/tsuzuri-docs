@@ -40,7 +40,7 @@
 | `--profile-use PATH` | オフ | `.profdata` ファイルまたは `.profraw` を格納したディレクトリ `PATH` を用いてプロファイル誘導最適化を適用（`--lto full`・`--lto thin`・`--bolt-use` と併用可） |
 | `--emit-relocs` | オフ | `build`・`run` の Linux ELF ネイティブ実行ファイル（`--emit exe`、`*-unknown-linux-gnu`・`*-unknown-linux-musl`）専用。リンカに `-Wl,--emit-relocs` を付与し、`perf2bolt` / `llvm-bolt` によるリンク後最適化に必要な再配置情報を保持する。非 Linux・WASM・非 `exe`・`--backend fast`・他コマンドでは `E2000` |
 | `--bolt-use PATH` | オフ | `build`・`run` の Linux ELF ネイティブ実行ファイル（`--emit exe`）専用。`-Wl,--emit-relocs` 付きでリンクした後、`TSUZURI_LLVM_BOLT` または `llvm-bolt` に BOLT プロファイル `PATH`（`.fdata`）を渡してバイナリをアトミックに最適化する（`--profile-use`・`--lto thin`・`-g` と併用可）。非 Linux・WASM・非 `exe`・`--backend fast` は `E2000`、`llvm-bolt` 不在・失敗は `E2002` |
-| `--lto full\|thin` | `-O2`/`-O3` の大規模 IR（$\ge 192\text{ KiB}$）は自動 `thin`、ほかは `full`（同梱ツールチェーンの Clang では常に `full`） | `build`・`run` のリリース最適化ビルド（`-O1`〜`-O3`・`-Os`・`-Oz`）のリンク時最適化モード。`full` は到達するコード全体を 1 つの LLVM IR モジュールとして最適化する。`thin` は native 実行ファイルと `wasm32` モジュールを最大 64 個の決定的なバケット（モジュール自身の IR が $64\text{ KiB}$ 以上の支配的モジュールは専用ユニットへ決定論的に昇格）に分けて並列にコンパイルし、並列 ThinLTO とそのキャッシュで大規模プロジェクトの初回ビルドと増分再ビルドを速くする（未指定の `-O2`/`-O3` ビルドでは未到達ランタイム剪定後の IR が $192\text{ KiB}$ 以上かつシステムの LLVM Clang（同梱ツールチェーンの Clang を除く）と ThinLTO 対応リンカの利用時に自動で `thin` を選択。`-g` 時は単一モジュール DWARF 保持のため `full` を維持。`--profile-generate`・`--profile-use`・`--bolt-use` とも併用可）。`-O0`・`--backend fast`・対象外の `--emit`・`--trap-mode return`・`--wasm-feature threads` との併用は `E2000` |
+| `--lto full\|thin` | `-O2`/`-O3` の大規模 IR（$\ge 192\text{ KiB}$）は自動 `thin`、ほかは `full`（同梱ツールチェーンの Clang では常に `full`） | `build`・`run` のリリース最適化ビルド（`-O1`〜`-O3`・`-Os`・`-Oz`）のリンク時最適化モード。`full` は到達するコード全体を 1 つの LLVM IR モジュールとして最適化する。`thin` は native 実行ファイルと `wasm32` モジュールを最大 64 個の決定的なバケット（モジュール自身の IR が $64\text{ KiB}$ 以上の支配的モジュールは専用ユニットへ決定論的に昇格）に分けて並列にコンパイルし、並列 ThinLTO とそのキャッシュで大規模プロジェクトの初回ビルドと増分再ビルドを速くする（未指定の `-O2`/`-O3` ビルドでは未使用ランタイム除去後の IR が $192\text{ KiB}$ 以上かつシステムの LLVM Clang（同梱ツールチェーンの Clang を除く）と ThinLTO 対応リンカの利用時に自動で `thin` を選択。`-g` 時は単一モジュール DWARF 保持のため `full` を維持。`--profile-generate`・`--profile-use`・`--bolt-use` とも併用可）。`-O0`・`--backend fast`・対象外の `--emit`・`--trap-mode return`・`--wasm-feature threads` との併用は `E2000` |
 | `--cet-compat on\|off` | 対応する Windows x64 MSVC リンカでは `on`（ほかは付けない） | Windows x64 MSVC の実行ファイル・共有ライブラリ（`build`・`run`・`test`・`bench`）のハードウェア CET シャドウスタック互換フラグ（`/CETCOMPAT`）。適用できないターゲット・出力形式で `on` を明示すると `E2000`（`windows_hardening_unavailable`）。独自のスタック切り替えを行う C のオブジェクトを `--link` するときは `off` |
 | `--cf-guard off\|tables\|checks` | Windows MSVC の実行ファイル・共有ライブラリ・オブジェクト・LLVM IR では `tables`（ほかは付けない） | Windows MSVC ターゲット（`build`・`run`・`test`・`bench`）の Control Flow Guard。`tables` はアドレスを取られた関数の表とリンク時の `/guard:cf` を付け、`checks` は生成コードの関数値・COM vtable の間接呼び出しの前にも検査を入れる。適用できないターゲット・出力形式で `tables`／`checks` を明示すると `E2000`（`windows_hardening_unavailable`） |
 
@@ -96,7 +96,7 @@
 | `test` | `--seed N` | プロパティテスト（`Gen.for_all`）の 64-bit 乱数シードを指定 |
 | `test` | `--affected BASE` | `BASE` からの変更が影響するテストのみを知識グラフで選別して実行 |
 | `test` | `--doc` | ソース内の `test` 宣言ではなく `///` 内のドキュメントコード例を検証 |
-| `bench` | `--samples N` | 計測標本数を指定（1〜1,000、既定 `11`） |
+| `bench` | `--samples N` | 計測サンプル数を指定（1〜1,000、既定 `11`） |
 | `bench` | `--allocs` | 時間計測後に counting ランナーで 1 反復あたりの確保回数とバイト数を計測 |
 | `fmt` | `--check` | ファイルを書き換えず未整形ファイルの有無を検査（差分があれば終了コード `1`） |
 | `new` | `--namespace NAME` | 生成する `Tsuzuri.toml` と `Main.tz` の名前空間を指定 |
@@ -110,7 +110,7 @@
 | `notarize` | `--keychain-profile NAME` | 必須（1 回だけ）。`xcrun notarytool store-credentials` で作ったキーチェーンのプロファイル名。`notarytool` に名前だけを渡し、秘密は受け取らない（[公証](./macos-app-bundle.md#公証tsuzuri-notarize)） |
 | `doc` | `--target TARGET` | 指定したターゲット（`native`・`wasm32`・`wasm64`・トリプル）のソースと宣言のみを出力（省略時はホスト） |
 | `api-diff` | `--target TARGET` | 指定したターゲットだけを比較（省略時はターゲット依存プロジェクトで全 7 プロファイルを比較） |
-| `api-diff` | `--effective` | 依存解決・型検査を行いエイリアス展開後・引数規約補完後の実効 API を比較 |
+| `api-diff` | `--effective` | 依存解決・型検査しエイリアス展開後・引数規約補完後の実効 API を比較 |
 | `find` / `kg find` | `--project DIR` | 標準ライブラリに加えて `DIR` のプロジェクト宣言も検索（`find` 専用） |
 | `find` / `kg find` | `--module NAME`, `--limit N` | 対象モジュール名の絞り込みと表示上限（1〜100、既定 `20`） |
 | `find` / `kg find` | `--result TYPE`, `--takes TYPE` | 戻り値型（1 回）および引数に含まれる型（複数回可）による検索 |
@@ -204,7 +204,7 @@ tsuzuri build app -o app --profile-use target/prof --bolt-use app.fdata
 - **`system`（既定）**: ネイティブでは C 標準ライブラリの `malloc` / `free` / `realloc`、WebAssembly では組み込み線形メモリアロケータを使用します。
 - **`host`**: ホスト側が定義する `tsuzuri_host_alloc`・`tsuzuri_host_free`・`tsuzuri_host_realloc`（WebAssembly では `tsuzuri_heap` モジュールの import）を呼び出します。`--emit exe`・`shared`・`--trap-mode return`・`--wasm-feature threads` とは併用できません。
 - **`counting`**: 確保回数・解放回数・現在バイト数・ピークバイト数を記録し、標準モジュール `Alloc` や C ABI の `tsuzuri_alloc_stats` から参照できるようにします（`test` では `Alloc` を使うテストで自動有効化されます）。
-- **`small`**: ネイティブ 64-bit ターゲット（`build` 専用）において、512 バイト以下の小規模確保を 16 バイトステップ・32 区分のスレッドローカルサイズクラスから高速に割り当て、それを超えるブロックのみ `malloc` に委譲します。`-O1`〜`-O3` の非クロージャ確保経路では、スレッドローカルキャッシュのフリーリスト先頭を直接参照する高速パス（`@tz.alloc.fast`）をインライン展開し、キャッシュ枯渇時・512 バイト超過時のみ `cold noinline` の低速パスへ分岐します。これにより、コンパイル時定数サイズのサイズクラス計算は定数オフセット参照へ畳み込まれ、同一関数内の連続確保では TLS アドレス解決（`@llvm.threadlocal.address`）が 1 回へ共通部分式除去（CSE）されます。一方、クロージャ環境・ホスト ABI 経路・`-O0`・`-Os`・`-Oz` では未使用確保除去とコードサイズ抑制のため非インラインの `@tz.alloc` を維持し、`tzroutine` のスレッド移動が起きうるプログラムでは自動で非インライン化されます（詳細は [メモリレイアウトとアロケータ](../ownership/memory-layout.md) を参照）。
+- **`small`**: ネイティブ 64-bit ターゲット（`build` 専用）では、512 バイト以下の小規模確保を 16 バイトステップ・32 区分のスレッドローカルサイズクラスから高速に割り当て、それを超えるブロックのみ `malloc` に委譲します。`-O1`〜`-O3` の非クロージャ確保経路では、スレッドローカルキャッシュのフリーリスト先頭を直接参照する高速パス（`@tz.alloc.fast`）をインライン展開し、キャッシュ枯渇時・512 バイト超過時のみ `cold noinline` の低速パスへ分岐します。これにより、コンパイル時定数サイズのサイズクラス計算は定数オフセット参照へ畳み込まれ、同一関数内の連続確保では TLS アドレス解決（`@llvm.threadlocal.address`）が 1 回へ共通部分式除去（CSE）されます。一方、クロージャ環境・ホスト ABI 経路・`-O0`・`-Os`・`-Oz` では未使用確保除去とコードサイズ抑制のため非インラインの `@tz.alloc` を維持し、`tzroutine` のスレッド移動が起きうるプログラムでは自動で非インライン化されます（詳細は [メモリレイアウトとアロケータ](../ownership/memory-layout.md) を参照）。
 
 `--freestanding` は C 標準ライブラリを必要としない組み込み・カーネル・ホスト統合向けのネイティブ `object`・`llvm`・`header` 出力モードです。`--allocator host` の併用が必須であり、標準入出力・OS API・`Net`・tzroutine・`Parallel`・`Debug` に到達するコードは `E2000` で拒否されます。生成コードが参照する C の関数は、freestanding な C 環境が提供する `memcpy`・`memmove`・`memset`・`memcmp`（Linux では、LLVM が結果を 0 との等否だけに使う `memcmp` を同じ意味の `bcmp` に置き換えることがあります）だけです。
 
@@ -266,7 +266,7 @@ Tsuzuri の通常の整数演算（`+`・`-`・`*`）は常に型のビット幅
 | --- | --- | --- |
 | `proven`（既定・空文字列も同一） | 区間解析・静的リファインメントで証明された `+`・`-`・`*`・`for` ループ増分への `nsw` / `nuw` 付与、および証明済みの境界・除算・`@checked` トラップ分岐の除去を有効化 | 通常のビルド（LLVM のループ最適化やアドレス計算最適化を有効化） |
 | `off` | `nsw` / `nuw` フラグを付与せず、静的リファインメント由来のトラップ分岐除去も行わない | フラグなしの基準 IR 比較用 |
-| `audit` | `nsw` / `nuw` は付与せず、`proven` が証明対象とした演算・前提事実・省略分岐が万一違反した際に即座にトラップする検証命令を挿入 | コンパイラの範囲証明器とリファインメントソルバーの健全性監査テスト用 |
+| `audit` | `nsw` / `nuw` は付与せず、`proven` が証明対象とした演算・前提条件・省略分岐が万一違反した際に即座にトラップする検証命令を挿入 | コンパイラの範囲証明器とリファインメントソルバーの健全性監査テスト用 |
 
 計算結果・診断・終了コードはどの値でも変化しません。上記以外の文字列を指定するとコード生成コマンドで `E2000` になります。
 

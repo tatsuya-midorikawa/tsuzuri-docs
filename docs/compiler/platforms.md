@@ -93,7 +93,7 @@ tsuzuri build app --target aarch64-unknown-linux-gnu -o app-linux-arm64
 
 ## 他ターゲット向けバイナリの実行（`TSUZURI_RUNNER`）
 
-ビルド機と OS または CPU アーキテクチャが異なるターゲットを `tsuzuri run` や `tsuzuri test` に指定した場合、コンパイラは勝手なエミュレータ探索やダウンロードを行いません。環境変数 `TSUZURI_RUNNER` に実行コマンドを設定したときのみ、そのコマンドの末尾に生成バイナリのパスを添えて起動します。
+ビルド機と OS または CPU アーキテクチャが異なるターゲットを `tsuzuri run` や `tsuzuri test` に指定した場合、コンパイラは暗黙のエミュレータ探索やダウンロードを行いません。環境変数 `TSUZURI_RUNNER` に実行コマンドを設定したときのみ、そのコマンドの末尾に生成バイナリのパスを添えて起動します。
 
 ```sh
 TSUZURI_RUNNER="qemu-aarch64 -L /usr/aarch64-linux-gnu" \

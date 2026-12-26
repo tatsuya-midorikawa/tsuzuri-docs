@@ -48,7 +48,7 @@
 - [演算子と式](./expressions/operators.md) — 算術・比較・論理・ビット・パイプライン `|>`・関数合成 `>>` / `<<` と参照オペランド
 - [関数定義とカリー化](./expressions/functions.md) — `def` シグネチャ、カリー化と部分適用、純粋関数 `pure def`、再帰 `rec` / `and` と末尾呼び出し
 - [ラムダ式とクロージャ](./expressions/lambdas.md) — `\x y -> ...` の構文、外側スコープの環境捕捉規則、クロージャの表現と最適化
-- [コントラクトと属性](./expressions/contracts-and-attributes.md) — 動的コントラクト `@requires`・`@ensures`、静的リファインメントコントラクト `@refines`・`@returns`、効果表明 `@no_alloc` 等、`@newtype`・`@checked`・`@cpu`・`@cfg`・`@trusted`
+- [コントラクトと属性](./expressions/contracts-and-attributes.md) — 動的コントラクト `@requires`・`@ensures`、静的リファインメントコントラクト `@refines`・`@returns`、エフェクト属性 `@no_alloc` 等、`@newtype`・`@checked`・`@cpu`・`@cfg`・`@trusted`
 - [条件分岐（if 式）](./expressions/conditionals.md) — `if ... then ... else ...`、`elif`、`unit` を返す `else` 省略形、型の統一、分岐予測ヒント `Bool.likely` / `Bool.unlikely`
 - [反復処理（for・while）](./expressions/loops.md) — コレクション・範囲走査 `for ... in`（`..<` / `..=`）、`for ... to/downto`、`while`、`break` / `continue`
 - [パターンマッチングと match 式](./expressions/pattern-matching.md) — 構造分解、OR / AND パターン、型テスト `:?`、`when` ガード、網羅性と到達不能検査
@@ -63,7 +63,7 @@
 - [プリミティブ型](./types/primitive-types.md) — 固定幅符号付き/符号なし整数、IEEE 754 2 進/10 進浮動小数点（`f16`〜`f128`, `d32`〜`d128`）、`bool`、文字型
 - [型キャストと数値変換](./types/casts.md) — 暗黙の型変換の排除、`as` 演算子による明示的キャストの丸め・飽和・ビット変換仕様
 - [型推論と型付きホール](./types/type-inference.md) — Hindley–Milner ベースの局所型推論、リテラルの既定型決定、未完成箇所を調べる型付きホール `?`
-- [タプル型](./types/tuples.md) — `(A * B * ...)` の構築、パターン分解、比較・ハッシュの導出規則
+- [タプル型](./types/tuples.md) — `(A * B * ...)` の構築、パターン分解、比較・ハッシュの実装規則
 - [レコード型](./types/records.md) — 名前付きフィールド構造体、レコード更新構文、アライメント最適化、フィールド単位の可変更新
 - [判別共用体（union）](./types/unions.md) — 代数的データ型、ケースコンストラクタ、再帰型、タグ・ニッチ最適化によるメモリ表現
 - [匿名共用体](./types/anonymous-unions.md) — 事前宣言不要の `(A | B)` 型、自動注入と拡大、型テストパターン `:? T as x` と JSON 変換
@@ -210,7 +210,7 @@
 
 - [Test](./stdlib/testing/test.md) — `test` 宣言の実行モデル、失敗報告、整数折り返し検出、LCOV カバレッジ計測
 - [Gen](./stdlib/testing/gen.md) — 乱数データ生成と最小反例への自動縮小（シュリンク）を備えるプロパティベーステスト
-- [Bench](./stdlib/testing/bench.md) — 反復回数の自動較正と最適化バリア `Bench.consume` を備えたマイクロベンチマーク API
+- [Bench](./stdlib/testing/bench.md) — 反復回数の自動調整（キャリブレーション）と最適化バリア `Bench.consume` を備えたマイクロベンチマーク API
 - [Alloc](./stdlib/testing/alloc.md) — counting アロケータと連動して区間内のヒープ確保回数・バイト数を検証する API
 
 ## 第9部: コンパイラとツールチェーン

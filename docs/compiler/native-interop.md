@@ -31,7 +31,7 @@ Tsuzuri はガベージコレクタや重量級ランタイムへの依存なし
 | オペークハンドル（`extern type`） | `typedef struct tz_handle_*_s *tz_handle_*` | 1 ポインタ値（`ref H` も二重ポインタではなく同じ 1 ポインタ） |
 | ネイティブのストライドテンソル（`ref Tensor.View<T>` 入力・`Tensor<T>` 戻り値） | 入力は `const tsuzuri_tensor_view_<t> *`、戻り値は先頭引数 `tsuzuri_tensor_buffer_<t> *out` と解放関数 `tsuzuri_free_tensor_<t>(out)` | `T` は 8〜64 bit 整数・`f32`・`f64`・`bool`・`Complex<f32>`・`Complex<f64>`。最大 64 軸・要素単位ストライド（負ストライド・0 ストライド可）。ネイティブ専用で WebAssembly は `E1008`（`abi_native_only`） |
 
-`i128`・`f16`・`f128`・10 進浮動小数点（`d32`〜`d128`）・文字型（`char` / `utf8char`）・通常の `union`・タプル・連結リスト・クロージャ関数値・戻り値の借用は公開 ABI に直接載せることはできません（`E1008`）。同様に、ホスト側がコンパイル時述語を保証できないため、`export def` の引数や `@refines`、および `extern def` の戻り値に[透過リファインメント型 `{ v: T | P }` やリファインメント付き `@newtype`](../types/refinement-types.md#ffi-境界とツール連携)を直接配置することも `E1008`（`refined_type_in_ffi`）で拒否されます（ホスト境界では基底型を受け渡し、Tsuzuri 側入口で `try_make` 等により検証します）。
+`i128`・`f16`・`f128`・10 進浮動小数点（`d32`〜`d128`）・文字型（`char` / `utf8char`）・通常の `union`・タプル・連結リスト・クロージャ関数値・戻り値の借用は公開 ABI に直接載せることはできません（`E1008`）。同様に、ホスト側がコンパイル時の条件式を保証できないため、`export def` の引数や `@refines`、および `extern def` の戻り値に[透過リファインメント型 `{ v: T | P }` や条件付き `@newtype`](../types/refinement-types.md#ffi-境界とツール連携)を直接指定することも `E1008`（`refined_type_in_ffi`）で拒否されます（ホスト境界では基底型を受け渡し、Tsuzuri 側入口で `try_make` 等によりバリデーションします）。
 
 ## C ヘッダーとオブジェクトの生成・リンク
 

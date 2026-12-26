@@ -48,7 +48,7 @@ a + b
 
 ## 標準インスタンス（比較・表示・ハッシュ・既定値）
 
-`Maybe<'a>` は、標準ライブラリの宣言に付けた `deriving (Eq, Ord, Display, Hash, Default)` によって、利用者の共用体の[自動導出](../../types/type-classes.md#自動導出-deriving)と同じ規則のインスタンスを持ちます。
+`Maybe<'a>` は、標準ライブラリの宣言に付けた `deriving (Eq, Ord, Display, Hash, Default)` によって、利用者の共用体の[自動実装](../../types/type-classes.md#自動実装-deriving)と同じ規則のインスタンスを持ちます。
 
 | クラス | 条件 | 動作 |
 | --- | --- | --- |
@@ -152,7 +152,7 @@ $"{Maybe.is_none missing} {fallback}"
 | `Maybe.map_ref` | `own (ref 'a -> 'b) -> ref (Maybe<'a>) -> Maybe<'b>` | 元の `Maybe` と中身を共有借用したまま変換し、新しい `Maybe<'b>` を返す |
 | `Maybe.bind` | `own ('a -> Maybe<'b>) -> own Maybe<'a> -> Maybe<'b>` | `Some` の中身を次の `Maybe` を返す関数へ渡す。`None` では関数を呼ばない |
 | `Maybe.bind_ref` | `own (ref 'a -> Maybe<'b>) -> ref (Maybe<'a>) -> Maybe<'b>` | 元の `Maybe` と中身を共有借用したまま、次の `Maybe<'b>` を返す関数へ渡す |
-| `Maybe.filter` | `own (ref 'a -> bool) -> own Maybe<'a> -> Maybe<'a>` | 中身の共有借用に対して述語が `true` を返せば `Some` を維持し、`false` なら `None` にする |
+| `Maybe.filter` | `own (ref 'a -> bool) -> own Maybe<'a> -> Maybe<'a>` | 中身の共有借用に対して条件関数が `true` を返せば `Some` を維持し、`false` なら `None` にする |
 | `Maybe.or_else` | `own (unit -> Maybe<'a>) -> own Maybe<'a> -> Maybe<'a>` | `Some` ならそのまま返し、`None` のときのみ代替関数を呼び出す |
 
 `map_ref` と `bind_ref` を用いると、`string` や配列などの非 `Copy` 値を `Maybe` 内に保持したまま属性や派生値を取り出せます。

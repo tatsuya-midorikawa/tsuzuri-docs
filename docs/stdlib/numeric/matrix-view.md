@@ -1,6 +1,6 @@
 # MatrixView
 
-`MatrixView` は、[`Matrix`](matrix.md)や 1 次元配列のバッファを複製せずに借用し、オフセットと非負の行・列ストライド（`offset + row * row_stride + col * col_stride`）によって転置・部分行列・単一行・単一列を $O(1)$ で表現する 2 次元ビューモジュールです。読み取り専用ビュー `MatrixView<'a> { r }` と、排他スライスを保持してインプレース更新を行う可変ビュー `MatrixView.Mut<'a> { r }` の 2 種類を提供します。
+`MatrixView` は、[`Matrix`](matrix.md)や 1 次元配列のバッファを複製せずに借用し、オフセットと非負の行・列ストライド（`offset + row * row_stride + col * col_stride`）によって転置・部分行列・単一行・単一列を $O(1)$ で表現する 2 次元ビューモジュールです。読み取り専用ビュー `MatrixView<'a> { r }` と、排他スライスを保持してインプレース更新する可変ビュー `MatrixView.Mut<'a> { r }` の 2 種類を提供します。
 
 負ストライド（逆順スライス）や 3 次元以上のビューが必要な場合は[`Tensor`](tensor.md)を使用します。
 

@@ -5,7 +5,7 @@
 ## 要点
 
 - `tsuzuri kg diagram KIND [ID]` で 7 種の図表（`module`・`types`・`calls`・`ownership`・`concurrency`・`layout`・`transitions`）を出力します。同じ知識グラフと引数からは 1 バイトの揺れもない決定的なテキストが生成されます。
-- `transitions` を除く 6 種は知識グラフの JSON Lines のみから高速に構築され、ソースファイルの再解析を行いません。
+- `transitions` を除く 6 種は知識グラフの JSON Lines のみから高速に構築され、ソースファイルの再解析しません。
 - 生成される Mermaid コードはノード識別子を連番（`n1`・`s1` 等）に正規化し、表示ラベル内の特殊文字（`<`・`>`・`"`・`:`・`(`・`)` 等）をすべてエンティティコードへエスケープするため、ジェネリック型名や予約語で描画が崩れることはありません。
 - 知識グラフ構築時（`check`・`build`・`kg build` 等）には、起点 ID を必要としない 3 種の全体図が `target/tz/kg/views/` 配下に自動保存されます。
 

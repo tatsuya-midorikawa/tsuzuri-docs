@@ -7,7 +7,7 @@
 ## 要点
 
 - 型は `HashMap<'key, 'value>` で、常に非 `Copy` 型です（内部構造はオペークであり、フィールド参照・分解は `E1022`、`export def` での公開は `E1008` となります）。
-- キー型には `Hash<'key>` と `Eq<'key>` が必要です（`Ord` は不要。ユーザー定義型では `deriving (Eq, Hash)` で自動導出可能）。比較前に反射性 `Eq.eq key key` を検査するため、`NaN` を含むキーは空マップへの検索でもトラップします（`-0.0` と `+0.0` は等価なキーとして扱われます）。
+- キー型には `Hash<'key>` と `Eq<'key>` が必要です（`Ord` は不要。ユーザー定義型では `deriving (Eq, Hash)` で自動実装可能）。比較前に反射性 `Eq.eq key key` を検査するため、`NaN` を含むキーは空マップへの検索でもトラップします（`-0.0` と `+0.0` は等価なキーとして扱われます）。
 - キーの所有権を消費しない借用版 API（`has_ref`、`get_ref`、`at_ref`、`try_at_ref`、`remove_ref`）、排他借用 `ref mut HashMap` によるインプレース更新・単一プローブ取得挿入 API（`insert_mut`、`remove_mut`、`clear_mut`、`reserve_mut`、`get_or_insert*`）、および `Copy<'value>` 向けのブラケット添字 `map[key]`（`Index` インスタンス）を備えています。
 - 反復順序はハッシュ値やシードに依存しない**挿入順**ですが、`remove` / `remove_ref` / `remove_mut` は末尾エントリを削除位置へ詰める **swap-remove** を行うため、削除後は末尾要素がその位置へ移動します。
 - 内部の索引スロット表はテーブルサイズに応じた適応ビット幅（空マップは未確保、`size <= 128` は `i8`、`size <= 32,768` は `i16`、`size <= 2^31` は `i32`、それ以上は `i64`）へ自動圧縮され、メモリ使用量とキャッシュミスを削減します（公開 API・反復順序・HashDoS 対策の挙動には影響しません）。
@@ -172,8 +172,8 @@ $"{ seeded["y"] } {HashMap.longest_probe seeded >= 0}"
 
 | 関数 | シグネチャ | 説明 |
 | --- | --- | --- |
-| `HashMap.has` | `(Hash<'key>, Eq<'key>) => own 'key -> ref HashMap<'key, 'value> -> bool` | キーを消費して存在判定を行う |
-| `HashMap.has_ref` | `(Hash<'key>, Eq<'key>) => ref 'key -> ref HashMap<'key, 'value> -> bool` | キーを共有借用して存在判定を行う |
+| `HashMap.has` | `(Hash<'key>, Eq<'key>) => own 'key -> ref HashMap<'key, 'value> -> bool` | キーを消費して存在判定する |
+| `HashMap.has_ref` | `(Hash<'key>, Eq<'key>) => ref 'key -> ref HashMap<'key, 'value> -> bool` | キーを共有借用して存在判定する |
 | `HashMap.get` | `(Hash<'key>, Eq<'key>, Copy<'value>) => own 'key -> ref HashMap<'key, 'value> -> Maybe<'value>` | キーを消費し、対応する値のコピーを `Some`（不在なら `None`）で返す |
 | `HashMap.get_ref` | `(Hash<'key>, Eq<'key>, Copy<'value>) => ref 'key -> ref HashMap<'key, 'value> -> Maybe<'value>` | キーを共有借用し、対応する値のコピーを `Some`（不在なら `None`）で返す |
 | `HashMap.at` | `(Hash<'key>, Eq<'key>) => own 'key -> ref HashMap<'key, 'value> -> ref 'value` | キーを消費し、値への共有参照を返す（不在時はトラップ） |
