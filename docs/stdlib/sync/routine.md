@@ -37,7 +37,7 @@ $"completed={Atomic.load (Arc.get (ref done))}"
 
 ### プリエンプションと `Routine.yield` が必要な場面
 
-通常のネイティブ実行バイナリでは長時間計算を行う `tzroutine` も約 10 ms 周期でプリエンプトされますが、シグナルベースのプリエンプションを行わない構成（Windows、`--emit object` / `shared`、`--backend fast`、`tsuzuri test` / `bench`）における関数呼び出しを含まない密なループや、WebAssembly（`--wasm-feature jspi`）の単一スレッド協調スケジューラでは、待機操作を含まない長時間ループの途中に `Routine.yield ()` を挿入して他タスクへ制御を譲ります。なお、`Mutex.with_lock` の保持中に `Routine.yield ()` を呼ぶことも可能です。
+通常のネイティブ実行バイナリでは長時間計算する `tzroutine` も約 10 ms 周期でプリエンプトされますが、シグナルベースのプリエンプションを行わない構成（Windows、`--emit object` / `shared`、`--backend fast`、`tsuzuri test` / `bench`）における関数呼び出しを含まない密なループや、WebAssembly（`--wasm-feature jspi`）の単一スレッド協調スケジューラでは、待機操作を含まない長時間ループの途中に `Routine.yield ()` を挿入して他タスクへ制御を譲ります。なお、`Mutex.with_lock` の保持中に `Routine.yield ()` を呼ぶことも可能です。
 
 ## 構造化並行スコープ（`Routine.scope`）
 

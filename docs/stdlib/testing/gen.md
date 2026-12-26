@@ -9,7 +9,7 @@
 - `Gen.for_all generator property` は既定で 100 件の入力を生成して性質関数（`'a -> bool`）を検査し、`false` が返ると反例を自動縮小して報告します。
 - 乱数列は [`Random.Pcg`](../sys/random.md) による決定論的生成です。既定シードは固定値 `11400714819323198485` であり、`tsuzuri test --seed N` で変更できます。同じシードならネイティブと WASM、`-O0` と `-O3` で完全に同じ入力列と縮小結果が得られます。
 - シュリンクは値そのものではなく「生成器が行った選択列」に対して働くため、`Gen.map` や `Gen.bind` で組み立てた複合型も追加コードなしで自動的に縮小されます。
-- レコードと共用体は `deriving (Arbitrary)` で既定の生成器を自動導出できます。
+- レコードと共用体は `deriving (Arbitrary)` で既定の生成器を自動実装できます。
 
 ## 基本的なプロパティテストの記述
 
@@ -77,9 +77,9 @@ test "ゼロを除いた平方の正値性を for_all_where で検査する" =
         if n == 0 then Maybe.None else Maybe.Some (n * n > 0))
 ```
 
-## `Arbitrary` 型クラスと自動導出
+## `Arbitrary` 型クラスと自動実装
 
-組み込み型クラス `Arbitrary<'a>` は型の既定生成器 `Arbitrary.arbitrary :: Gen<'a>` を提供します。標準ライブラリは `i8`〜`i64`・`i8u`〜`i64u`・`bool`・`f64`・`char`・`string`・配列 `['a]`・`Maybe<'a>`・2〜4 要素タプルのインスタンスを備えており、ユーザー定義の非再帰レコード・共用体には `deriving (Arbitrary)` で自動導出できます（再帰型やフィールド 0 個のレコードに対する `deriving (Arbitrary)` は `E1025` となるため、深さ制限付きの生成器を手書きします）。
+組み込み型クラス `Arbitrary<'a>` は型の既定生成器 `Arbitrary.arbitrary :: Gen<'a>` を提供します。標準ライブラリは `i8`〜`i64`・`i8u`〜`i64u`・`bool`・`f64`・`char`・`string`・配列 `['a]`・`Maybe<'a>`・2〜4 要素タプルのインスタンスを備えており、ユーザー定義の非再帰レコード・共用体には `deriving (Arbitrary)` で自動実装できます（再帰型やフィールド 0 個のレコードに対する `deriving (Arbitrary)` は `E1025` となるため、深さ制限付きの生成器を手書きします）。
 
 ```tsuzuri project=prop_arbitrary file=PropArbitrary.tz
 record Point { x: i32, y: i32 } deriving (Arbitrary, Eq, Display)

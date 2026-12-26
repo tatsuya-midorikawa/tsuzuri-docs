@@ -61,7 +61,7 @@ $"mid={mid_text} parts={parts} decoded={decoded} count={Utf8String.count_chars b
 
 空パターン `u8""` の扱いは `String` と同一であり、`find u8"" text` は `Some 0`、`rfind u8"" text` は `Some text.length`、`contains`・`has_pfx`・`has_sfx` は `true` を返します。
 
-`find`・`rfind`・`contains`・`split`・`replace` は、文字列のバイト列を [Bytes](../encoding/bytes.md) の `Bytes.find_sub`・`Bytes.rfind_sub` で検索します。`needle` の先頭と末尾のバイトをベクトルで走査してから Two-Way 法で照合するので、`"aaaa…ab"` のような周期的な入力でも最悪 $O(n + m)$ 時間です（`n` は `text`、`m` は `needle` のバイト数）。`split` と `replace` は、前の一致の終わりから次の一致を検索します。整形式の UTF-8 では、整形式の `needle` の一致は必ずスカラー境界で始まってスカラー境界で終わるので、結果のオフセットは 1 バイトずつ比較する探索と同じです。`find`・`rfind`・`contains` は確保・複製・トラップをしないので、`@no_alloc`・`@no_copy`・`@no_trap` を表明した関数と `pure def` から呼べます。
+`find`・`rfind`・`contains`・`split`・`replace` は、文字列のバイト列を [Bytes](../encoding/bytes.md) の `Bytes.find_sub`・`Bytes.rfind_sub` で検索します。`needle` の先頭と末尾のバイトをベクトルで走査してから Two-Way 法で照合するので、`"aaaa…ab"` のような周期的な入力でも最悪 $O(n + m)$ 時間です（`n` は `text`、`m` は `needle` のバイト数）。`split` と `replace` は、前の一致の終わりから次の一致を検索します。整形式の UTF-8 では、整形式の `needle` の一致は必ずスカラー境界で始まってスカラー境界で終わるので、結果のオフセットは 1 バイトずつ比較する探索と同じです。`find`・`rfind`・`contains` は確保・複製・トラップをしないので、`@no_alloc`・`@no_copy`・`@no_trap` を指定した関数と `pure def` から呼べます。
 
 | 関数 | シグネチャ | 失敗 | 計算量 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -133,7 +133,7 @@ record Error { valid_up_to: i64, error_len: Maybe<i64> } // Copy、Eq、Display
 
 整形式の判定は Unicode 標準の表 3-7 に従います。先頭バイトのない継続バイト（`0x80`〜`0xBF` の単独出現）、過長符号（`0xC0 0x80`、`0xE0 0x80 0x80` など）、サロゲート符号位置 U+D800〜U+DFFF の符号（`0xED 0xA0 0x80` など）、U+10FFFF を超える符号（`0xF4 0x90 0x80 0x80`、`0xF5`〜`0xFF` の先頭バイト）、末尾で途切れた列、継続バイトが続かない先頭バイトはすべて不正です。`is_valid`・`valid_up_to`・`try_borrow`・`validate`・`from_slice`・`from_bytes` は共通の SIMD バリデータ＋32-bit Shift-DFA（ネイティブの 32 バイト以上は CPU の SIMD 経路、`--wasm-feature simd128` の WebAssembly は 128-bit ベクトル、既定の WebAssembly はスカラー SWAR＋Shift-DFA）を使うため、判定はターゲットや最適化レベルによらず一致します。また `from_slice_lossy`（および [`String.from_utf8_lossy`](string.md)）の `U+FFFD` 置換結果は WHATWG Encoding Standard（`TextDecoder("utf-8", { fatal: false })`）と全入力で一致します。
 
-`as_bytes`・`is_valid`・`valid_up_to`・`try_borrow`・`validate` は確保・複製・トラップをしないため、`@no_alloc`・`@no_copy`・`@no_trap`・`@terminates` を表明した関数から呼べます。`from_slice` と `from_slice_lossy` はヒープ確保を行うため `@no_alloc` 関数からは呼べません（`E1031`）。
+`as_bytes`・`is_valid`・`valid_up_to`・`try_borrow`・`validate` は確保・複製・トラップをしないため、`@no_alloc`・`@no_copy`・`@no_trap`・`@terminates` を指定した関数から呼べます。`from_slice` と `from_slice_lossy` はヒープ確保を行うため `@no_alloc` 関数からは呼べません（`E1031`）。
 
 ```tsuzuri run=valid%3Dtrue%20borrowed%3DGET%20cut%3D4%3Atrue%20overlong%3D1%3A1%20lossy%3Dtrue
 let packet: [ubyte] = [0x47, 0x45, 0x54, 0x20, 0xE3, 0x81]

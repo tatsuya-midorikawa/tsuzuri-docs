@@ -79,7 +79,7 @@ def main :: unit -> i32 = \() ->
     0
 ```
 
-## `Encode` / `Decode` と自動導出・`@json` 属性
+## `Encode` / `Decode` と自動実装・`@json` 属性
 
 組み込み型クラス `Encode<'a>` と `Decode<'a>` は、Tsuzuri の値と `Json.Value` を相互変換します（[`Cbor`](./cbor.md) とも共通です）。テキストとの一括変換には `Json.serialize`・`Json.encode_pretty`・`Json.deserialize` を使用します。
 
@@ -98,9 +98,9 @@ def main :: unit -> i32 = \() ->
 | `deriving` 共用体 | ペイロードなしは `"Case"`、ありは `{"Case": payload}` | 同形式（未知ケースは `UnknownCase`） |
 | 匿名共用体 `(A \| B)` | タグなしの要素値そのもの | JSON 値の種別で一意に定まる要素として復号（種別が重なる型は `E1025`） |
 
-### `@json "name"` 属性とレコード・共用体の導出
+### `@json "name"` 属性とレコード・共用体の `deriving`
 
-`deriving (Encode, Decode)` を持つレコードのフィールドや共用体のケースに `@json "文字列"` を付けると、Tsuzuri 上の識別子を変えずに JSON 上のキー名やケースタグを変更できます（導出を持たない型への指定や、変更後の JSON 名の重複は `E1025` となります）。
+`deriving (Encode, Decode)` を持つレコードのフィールドや共用体のケースに `@json "文字列"` を付けると、Tsuzuri 上の識別子を変えずに JSON 上のキー名やケースタグを変更できます（`deriving` 指定を持たない型への指定や、変更後の JSON 名の重複は `E1025` となります）。
 
 ```tsuzuri run=[{"created":{"user_id":7,"name":"Ann","email":null}},"Reset"]%20true%0Ajson:%20missing%20field%20"user_id"
 record User {
@@ -374,7 +374,7 @@ Decode<'a> {
 | `Json.token_equals` | `ref utf8string -> ref [ubyte] -> ref Json.Lexeme -> bool` | 文字列トークンがエスケープ解除後に UTF-8 の期待値と等しいか判定（確保なし。入力の文字列リテラル全体でないトークンは偽） |
 | `Json.unescape_into` | `ref [ubyte] -> ref Json.Lexeme -> ref mut Vec<ubyte> -> Result<unit, Json.Error>` | 文字列トークンのエスケープを解いた UTF-8 を `Vec<ubyte>` に追記（容量が足りれば確保なし） |
 
-### 導出プロトコル補助関数（10 関数）
+### `deriving` プロトコル補助関数（10 関数）
 
 `deriving (Encode, Decode)` が生成するコードおよび手書きインスタンス（`fn rec` 指定）から利用される補助関数です。
 
@@ -391,9 +391,9 @@ Decode<'a> {
 | `Json.case_index` | `ref Json.Value -> ref [string] -> ref [bool] -> Result<i64, Json.Error>` | 共用体ケース名配列とペイロード有無配列から該当ケース番号を特定 |
 | `Json.decode_payload` | `Decode<'a> => ref Json.Value -> Result<'a, Json.Error>` | 単一メンバーオブジェクトのペイロード値を復号 |
 
-### ストリーミング導出プロトコル補助関数（27 関数）
+### ストリーミング`deriving` プロトコル補助関数（27 関数）
 
-`deriving (Encode, Decode)`（および `@derive [ToJson, FromJson]` 相当の自動導出コード）が生成する `encode_into` / `decode_from` 実装から呼び出されるコンパイラプロトコル補助関数です。アプリケーションコードでは直接呼び出さず、`Json.encode_into`・`Json.encode_utf8`・`Json.decode_bytes`・`Json.decode_utf8` を使用します。
+`deriving (Encode, Decode)`（および `@derive [ToJson, FromJson]` 相当の自動生成コード）が生成する `encode_into` / `decode_from` 実装から呼び出されるコンパイラプロトコル補助関数です。アプリケーションコードでは直接呼び出さず、`Json.encode_into`・`Json.encode_utf8`・`Json.decode_bytes`・`Json.decode_utf8` を使用します。
 
 | 関数 | シグネチャ | 説明 |
 | --- | --- | --- |
@@ -402,7 +402,7 @@ Decode<'a> {
 | `Json.write_field_into` | `Encode<'a> => own Result<unit, Json.Error> -> ref utf8string -> ref 'a -> ref mut Vec<ubyte> -> Result<unit, Json.Error>` | エスケープ済みフィールド接頭辞と値の `encode_into` 出力を連結追記（先行エラー時は短絡） |
 | `Json.close_object_into` | `own Result<unit, Json.Error> -> ref mut Vec<ubyte> -> Result<unit, Json.Error>` | レコード出力の閉じ `}` を追記（先行エラー時は短絡） |
 | `Json.write_case_into` | `Encode<'a> => ref utf8string -> ref 'a -> ref mut Vec<ubyte> -> Result<unit, Json.Error>` | ペイロード付き共用体ケース接頭辞 `{"Case":`・ペイロード・閉じ `}` を追記 |
-| `Json.begin_decode_object` | `own i64 -> ref [ubyte] -> ref mut Json.SliceReader -> Json.DecodeObjectState` | 指定フィールド数の導出レコードに対するストリーミングオブジェクト復号状態を開始 |
+| `Json.begin_decode_object` | `own i64 -> ref [ubyte] -> ref mut Json.SliceReader -> Json.DecodeObjectState` | 指定フィールド数の`deriving` レコードに対するストリーミングオブジェクト復号状態を開始 |
 | `Json.next_object_key` | `ref [ubyte] -> ref mut Json.SliceReader -> ref mut Json.DecodeObjectState -> bool` | オブジェクトの次のメンバーキーへ進行（`}` 到達またはエラー時は `false`） |
 | `Json.key_equals` | `ref utf8string -> ref [ubyte] -> ref Json.DecodeObjectState -> bool` | 現在のメンバーキーが UTF-8 期待値と一致するかゼロ確保で判定 |
 | `Json.key_equals_utf16` | `ref string -> ref [ubyte] -> ref Json.DecodeObjectState -> bool` | 現在のメンバーキーが UTF-16 期待値（孤立サロゲートを含む `@json` 名用）と一致するか判定 |
@@ -414,7 +414,7 @@ Decode<'a> {
 | `Json.finish_slot_utf16` | `Decode<'a> => own i64 -> ref string -> ref mut Maybe<'a> -> ref mut Json.DecodeObjectState -> unit` | 孤立サロゲートを含む `@json` フィールド名向けの `finish_slot` |
 | `Json.object_failed` | `ref Json.DecodeObjectState -> bool` | レコードのストリーミング復号中に構文エラーまたはフィールドエラーが発生したか判定 |
 | `Json.object_error` | `own Json.DecodeObjectState -> Json.Error` | `DecodeObjectState` を消費して優先順位に従う `Json.Error` を取り出す |
-| `Json.begin_decode_union` | `ref [ubyte] -> ref mut Json.SliceReader -> Json.DecodeUnionState` | 導出共用体のストリーミング復号状態（タグ文字列または単一メンバーオブジェクト）を開始 |
+| `Json.begin_decode_union` | `ref [ubyte] -> ref mut Json.SliceReader -> Json.DecodeUnionState` | `deriving` 共用体のストリーミング復号状態（タグ文字列または単一メンバーオブジェクト）を開始 |
 | `Json.union_failed` | `ref Json.DecodeUnionState -> bool` | ケース照合前の段階で共用体復号が失敗したか判定 |
 | `Json.union_error` | `own Json.DecodeUnionState -> Json.Error` | 失敗した `DecodeUnionState` を消費して `Json.Error` を取り出す |
 | `Json.union_key_equals` | `ref utf8string -> ref [ubyte] -> ref Json.DecodeUnionState -> bool` | 共用体のケースタグ／キーが UTF-8 期待値と一致するか判定 |

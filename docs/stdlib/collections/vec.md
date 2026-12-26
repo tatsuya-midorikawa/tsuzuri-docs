@@ -292,7 +292,7 @@ $"has_long={has_long} pos={pos} len={len}"
 | `Vec.remove_range` | `own i64 -> own i64 -> own Vec<'a> -> Vec<'a>` | `index` から `count` 個の要素を削除する |
 | `Vec.remove` | `Eq<'a> => own 'a -> own Vec<'a> -> (Vec<'a> * bool)` | 最初に一致する要素を削除し、削除成否との組を返す |
 | `Vec.remover` | `Eq<'a> => ref 'a -> own Vec<'a> -> (Vec<'a> * bool)` | 検索値を共有借用で受け取る `remove` |
-| `Vec.remove_all` | `Copy<'a> => own ('a -> bool) -> own Vec<'a> -> (Vec<'a> * i64)` | 述語を満たす全要素を削除し、削除個数との組を返す |
+| `Vec.remove_all` | `Copy<'a> => own ('a -> bool) -> own Vec<'a> -> (Vec<'a> * i64)` | 条件関数を満たす全要素を削除し、削除個数との組を返す |
 | `Vec.remove_allr` | `own (ref 'a -> bool) -> own Vec<'a> -> (Vec<'a> * i64)` | 要素を共有借用で判定する `remove_all` |
 
 ### 反転・ソート・二分探索
@@ -313,7 +313,7 @@ $"has_long={has_long} pos={pos} len={len}"
 | `Vec.bsearch_withr` | `ref 'a -> own (ref 'a -> ref 'a -> i64) -> ref Vec<'a> -> i64` | 共有参照の比較関数を用いた二分探索 |
 | `Vec.bsearch_range` | `Copy<'a> => own i64 -> own i64 -> own 'a -> own ('a -> 'a -> i64) -> ref Vec<'a> -> i64` | `index` から `count` 個の範囲に対する比較関数付き二分探索 |
 
-### 線形探索・述語判定・走査・範囲コピー
+### 線形探索・条件判定・走査・範囲コピー
 
 | 関数 | シグネチャ | 説明 |
 | --- | --- | --- |
@@ -327,23 +327,23 @@ $"has_long={has_long} pos={pos} len={len}"
 | `Vec.last_index_ofr` | `Eq<'a> => ref 'a -> ref Vec<'a> -> i64` | 検索値を共有借用で受け取る `last_index_of` |
 | `Vec.last_index_of_from` | `Eq<'a> => own 'a -> own i64 -> ref Vec<'a> -> i64` | `start` から先頭方向へ探索して一致位置を返す |
 | `Vec.last_index_of_range` | `Eq<'a> => own 'a -> own i64 -> own i64 -> ref Vec<'a> -> i64` | `start` から先頭方向へ `count` 個の範囲を探索する |
-| `Vec.find_index` | `Copy<'a> => own ('a -> bool) -> ref Vec<'a> -> i64` | 述語を満たす最初の位置を返す（不在時は `-1`） |
-| `Vec.find_indexr` | `own (ref 'a -> bool) -> ref Vec<'a> -> i64` | 共有参照述語による `find_index` |
-| `Vec.find_index_from` | `Copy<'a> => own i64 -> own ('a -> bool) -> ref Vec<'a> -> i64` | `start` 以降で述語を満たす最初の位置を返す |
-| `Vec.find_index_range` | `Copy<'a> => own i64 -> own i64 -> own ('a -> bool) -> ref Vec<'a> -> i64` | `start` から `count` 個の範囲で述語を満たす最初の位置を返す |
-| `Vec.find_last_index` | `Copy<'a> => own ('a -> bool) -> ref Vec<'a> -> i64` | 述語を満たす最後の位置を返す（不在時は `-1`） |
-| `Vec.find_last_indexr` | `own (ref 'a -> bool) -> ref Vec<'a> -> i64` | 共有参照述語による `find_last_index` |
-| `Vec.find_last_index_from` | `Copy<'a> => own i64 -> own ('a -> bool) -> ref Vec<'a> -> i64` | `start` から先頭方向へ述語を満たす位置を探す |
-| `Vec.find_last_index_range` | `Copy<'a> => own i64 -> own i64 -> own ('a -> bool) -> ref Vec<'a> -> i64` | `start` から先頭方向へ `count` 個の範囲で述語を満たす位置を探す |
-| `Vec.find` | `Copy<'a> => own ('a -> bool) -> ref Vec<'a> -> Maybe<'a>` | 述語を満たす最初の要素を `Some` で返す（不在時は `None`） |
-| `Vec.findr` | `own (ref 'a -> bool) -> ref Vec<'a> -> Maybe<ref 'a>` | 述語を満たす最初の要素への共有参照を `Some` で返す |
-| `Vec.find_last` | `Copy<'a> => own ('a -> bool) -> ref Vec<'a> -> Maybe<'a>` | 述語を満たす最後の要素を `Some` で返す |
-| `Vec.find_lastr` | `own (ref 'a -> bool) -> ref Vec<'a> -> Maybe<ref 'a>` | 述語を満たす最後の要素への共有参照を `Some` で返す |
-| `Vec.find_all` | `Copy<'a> => own ('a -> bool) -> ref Vec<'a> -> Vec<'a>` | 述語を満たす全要素を複製した新しい `Vec` を返す |
-| `Vec.exists` | `Copy<'a> => own ('a -> bool) -> ref Vec<'a> -> bool` | 述語を満たす要素が存在するか判定する |
-| `Vec.existsr` | `own (ref 'a -> bool) -> ref Vec<'a> -> bool` | 共有参照述語による `exists` |
-| `Vec.all` | `Copy<'a> => own ('a -> bool) -> ref Vec<'a> -> bool` | 全要素が述語を満たすか判定する（空の `Vec` は `true`） |
-| `Vec.allr` | `own (ref 'a -> bool) -> ref Vec<'a> -> bool` | 共有参照述語による `all` |
+| `Vec.find_index` | `Copy<'a> => own ('a -> bool) -> ref Vec<'a> -> i64` | 条件関数を満たす最初の位置を返す（不在時は `-1`） |
+| `Vec.find_indexr` | `own (ref 'a -> bool) -> ref Vec<'a> -> i64` | 共有参照を受け取る条件関数による `find_index` |
+| `Vec.find_index_from` | `Copy<'a> => own i64 -> own ('a -> bool) -> ref Vec<'a> -> i64` | `start` 以降で条件関数を満たす最初の位置を返す |
+| `Vec.find_index_range` | `Copy<'a> => own i64 -> own i64 -> own ('a -> bool) -> ref Vec<'a> -> i64` | `start` から `count` 個の範囲で条件関数を満たす最初の位置を返す |
+| `Vec.find_last_index` | `Copy<'a> => own ('a -> bool) -> ref Vec<'a> -> i64` | 条件関数を満たす最後の位置を返す（不在時は `-1`） |
+| `Vec.find_last_indexr` | `own (ref 'a -> bool) -> ref Vec<'a> -> i64` | 共有参照を受け取る条件関数による `find_last_index` |
+| `Vec.find_last_index_from` | `Copy<'a> => own i64 -> own ('a -> bool) -> ref Vec<'a> -> i64` | `start` から先頭方向へ条件関数を満たす位置を探す |
+| `Vec.find_last_index_range` | `Copy<'a> => own i64 -> own i64 -> own ('a -> bool) -> ref Vec<'a> -> i64` | `start` から先頭方向へ `count` 個の範囲で条件関数を満たす位置を探す |
+| `Vec.find` | `Copy<'a> => own ('a -> bool) -> ref Vec<'a> -> Maybe<'a>` | 条件関数を満たす最初の要素を `Some` で返す（不在時は `None`） |
+| `Vec.findr` | `own (ref 'a -> bool) -> ref Vec<'a> -> Maybe<ref 'a>` | 条件関数を満たす最初の要素への共有参照を `Some` で返す |
+| `Vec.find_last` | `Copy<'a> => own ('a -> bool) -> ref Vec<'a> -> Maybe<'a>` | 条件関数を満たす最後の要素を `Some` で返す |
+| `Vec.find_lastr` | `own (ref 'a -> bool) -> ref Vec<'a> -> Maybe<ref 'a>` | 条件関数を満たす最後の要素への共有参照を `Some` で返す |
+| `Vec.find_all` | `Copy<'a> => own ('a -> bool) -> ref Vec<'a> -> Vec<'a>` | 条件関数を満たす全要素を複製した新しい `Vec` を返す |
+| `Vec.exists` | `Copy<'a> => own ('a -> bool) -> ref Vec<'a> -> bool` | 条件関数を満たす要素が存在するか判定する |
+| `Vec.existsr` | `own (ref 'a -> bool) -> ref Vec<'a> -> bool` | 共有参照を受け取る条件関数による `exists` |
+| `Vec.all` | `Copy<'a> => own ('a -> bool) -> ref Vec<'a> -> bool` | 全要素が条件関数を満たすか判定する（空の `Vec` は `true`） |
+| `Vec.allr` | `own (ref 'a -> bool) -> ref Vec<'a> -> bool` | 共有参照を受け取る条件関数による `all` |
 | `Vec.each` | `Copy<'a> => own ('a -> unit) -> ref Vec<'a> -> unit` | 各要素に副作用関数を適用する |
 | `Vec.eachr` | `own (ref 'a -> unit) -> ref Vec<'a> -> unit` | 各要素の共有参照に副作用関数を適用する |
 | `Vec.convert_all` | `Copy<'a> => own ('a -> 'b) -> ref Vec<'a> -> Vec<'b>` | 各要素を変換した新しい `Vec` を返す（容量は要素数ちょうど） |

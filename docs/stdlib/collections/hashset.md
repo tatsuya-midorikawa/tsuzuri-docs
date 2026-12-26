@@ -140,8 +140,8 @@ HashSet.len seeded
 
 | 関数 | シグネチャ | 説明 |
 | --- | --- | --- |
-| `HashSet.contains` | `(Hash<'key>, Eq<'key>) => own 'key -> ref HashSet<'key> -> bool` | 要素を消費して包含判定を行う |
-| `HashSet.contains_ref` | `(Hash<'key>, Eq<'key>) => ref 'key -> ref HashSet<'key> -> bool` | 要素を共有借用して包含判定を行う |
+| `HashSet.contains` | `(Hash<'key>, Eq<'key>) => own 'key -> ref HashSet<'key> -> bool` | 要素を消費して包含判定する |
+| `HashSet.contains_ref` | `(Hash<'key>, Eq<'key>) => ref 'key -> ref HashSet<'key> -> bool` | 要素を共有借用して包含判定する |
 | `HashSet.insert` | `(Hash<'key>, Eq<'key>) => own 'key -> own HashSet<'key> -> HashSet<'key>` | 要素を追加した新しい集合を返す（既にあれば変更しない） |
 | `HashSet.insert_mut` | `(Hash<'key>, Eq<'key>) => own 'key -> ref mut HashSet<'key> -> bool` | 要素をインプレース追加し、新規追加なら `true`、既存なら `false` を返す |
 | `HashSet.remove` | `(Hash<'key>, Eq<'key>) => own 'key -> own HashSet<'key> -> HashSet<'key>` | 要素を消費して対象要素を swap-remove した集合を返す |

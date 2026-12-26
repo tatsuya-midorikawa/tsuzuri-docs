@@ -59,7 +59,7 @@ deref slot = 99
 $"sum={Array.sum triple + Array.sum generated - 59} mutated={generated[3]}"
 ```
 
-束縛名・レコードフィールド・参照外しなどのプレース表現を持つ `[T; N]` は、`ref [T]` を受け取る関数へ `Array.sum triple` のように直接渡して共有スライスへゼロコピー変換できます（`ref triple` と書くと `ref [T; N]` 型になるため全体スライス変換では `ref` を付けません）。同様に、可変な `[T; N]`（`let mut` 束縛、可変レコードフィールド、`ref mut [T; N]` の参照外し）からは、明示的スライス `ref mut generated[1..<3]`、全体スライス `let s: ref mut [i64..] = ref mut generated`、および `ref mut [T..]` を受け取る関数への直接渡しによって、アロケーションなしで排他スライスを作成できます（一方、配列全体の差し替えを許す `ref mut [T]` への変換は `E1003` です）。また添字代入 `generated[i] = v` や要素の排他借用 `ref mut generated[i]` も使用できます（なお `[T; N]` 自体に対する直接の `for x in triple` やパターン分解は行えないため、`for x in ref triple[0..]` または添字ループ `for i in 0 ..< triple.length` を使用します）。
+束縛名・レコードフィールド・参照外しなどの変数・フィールド・参照外しなどの左辺値である `[T; N]` は、`ref [T]` を受け取る関数へ `Array.sum triple` のように直接渡して共有スライスへゼロコピー変換できます（`ref triple` と書くと `ref [T; N]` 型になるため全体スライス変換では `ref` を付けません）。同様に、可変な `[T; N]`（`let mut` 束縛、可変レコードフィールド、`ref mut [T; N]` の参照外し）からは、明示的スライス `ref mut generated[1..<3]`、全体スライス `let s: ref mut [i64..] = ref mut generated`、および `ref mut [T..]` を受け取る関数への直接渡しによって、アロケーションなしで排他スライスを作成できます（一方、配列全体の差し替えを許す `ref mut [T]` への変換は `E1003` です）。また添字代入 `generated[i] = v` や要素の排他借用 `ref mut generated[i]` も使用できます（なお `[T; N]` 自体に対する直接の `for x in triple` やパターン分解は行えないため、`for x in ref triple[0..]` または添字ループ `for i in 0 ..< triple.length` を使用します）。
 
 ### 配列生成の最適化（`@calloc`／`@llvm.memset` ローワリングとスタック `alloca` 自動昇格）
 
@@ -203,7 +203,7 @@ $"target={target} sorted={words}"
 さらに、単一要素への排他借用と、スライスから固定長配列参照へのゼロコピー切り出しもサポートされています。
 
 - **要素単位の排他借用（`ref mut xs[i]`・`Array.at_mut`・`Array.try_at_mut`）**:
-  - 可変な `[T]`・`ref mut [T..]`・`[T; N]` に対してプレース構文 `ref mut xs[index]`（および後続フィールド射影 `ref mut xs[index].field`）で単一要素を直接排他借用できます。`index` の評価中はベース `xs` が共有ガードされるため、`ref mut xs[mutate (ref mut xs)]` のような自己変更は `E1014` で拒否されます（なお、`List`・`Vec` 添字・タプル成分には直接の `ref mut` 要素借用はありません）。
+  - 可変な `[T]`・`ref mut [T..]`・`[T; N]` に対して添字構文 `ref mut xs[index]`（および後続フィールド射影 `ref mut xs[index].field`）で単一要素を直接排他借用できます。`index` の評価中はベース `xs` が共有ガードされるため、`ref mut xs[mutate (ref mut xs)]` のような自己変更は `E1014` で拒否されます（なお、`List`・`Vec` 添字・タプル成分には直接の `ref mut` 要素借用はありません）。
   - 組み込み関数として、排他スライスから 1 要素を借りる `Array.at_mut :: own i64 -> ref mut ['a..] -> ref mut 'a`（範囲外は `BoundsCheck` トラップ、`@no_alloc`・`@no_copy`）および `Array.try_at_mut :: own i64 -> ref mut ['a..] -> Maybe<ref mut 'a>`（範囲外はトラップせず `None`、`@no_alloc`・`@no_copy`・`@no_trap`）も提供されます。
   - 1 要素の排他借用が生きている間は配列全体が排他借用状態となります。同一配列内の異なる 2 要素を同時に排他借用する場合は `Array.split_at_mut index slice` で非重複な排他スライス `(left, right)` に分割します（分割後の片方をさらに再借用している間にもう片方へアクセスしないよう注意します）。
 - **スライスからの固定長配列参照ビューのゼロコピー切り出し（`try_as_fixed*`・`sub_fixed*`）**:
@@ -361,7 +361,7 @@ $"updated={items} folded={folded}"
 
 ## ソート・集計・浮動小数点と乱数の仕様
 
-- **安定ソートと NaN の順序**: `Array.sort`・`rsort`・`sort_by`・`rsort_by`・`sort_with`・`sort_mut`・`sort_by_mut`・`sort_with_mut` はすべて安定ソート（同値要素の入力順を保持）です。`sort_by` / `rsort_by` / `sort_by_mut` はすべてのキー型で自己非等値キー（NaN）を末尾へ集めます。`sort` / `rsort` / `sort_with` / `sort_with_mut` は要素型が `f32`・`f64` の場合に NaN を末尾へ配置します（`sort_mut` は追加メモリ確保なしの SymMerge であり NaN の特別処理を行いません）。
+- **安定ソートと NaN の順序**: `Array.sort`・`rsort`・`sort_by`・`rsort_by`・`sort_with`・`sort_mut`・`sort_by_mut`・`sort_with_mut` はすべて安定ソート（同値要素の入力順を保持）です。`sort_by` / `rsort_by` / `sort_by_mut` はすべてのキー型で自己非等値キー（NaN）を末尾へ集めます。`sort` / `rsort` / `sort_with` / `sort_with_mut` は要素型が `f32`・`f64` の場合に NaN を末尾へ配置します（`sort_mut` は追加メモリ確保なしの SymMerge であり NaN の特別処理しません）。
 - **ハッシュ系集計での NaN**: `distinct`・`distinct_by`・`except`・`count_by`・`group_by` は NaN でトラップせず、同一ハッシュ値を持つ1つの代表キーとしてグループ化します。
 - **整数集計と SIMD ディスパッチ**: 整数型の `Array.sum` / `sum_by` は言語の `+` 演算子と同じくオーバーフロー時に2の補数でラップアラウンドします（トラップしません）。ネイティブの実行ファイル・オブジェクト出力では、8種類の整数型（`i8`〜`i64`、`i8u`〜`i64u`）に対する `Array.sum`・`Array.min`・`Array.max` が実行時 CPU 機能（SSE4.2 / AVX2 等）に応じた SIMD カーネルを自動選択し、スカラー版と完全に同一の結果を返します。
 - **高精度浮動小数点演算**: コンパイラは `Array.sum` に fast-math 再結合を適用しません。丸め誤差を抑えたい場面向けに、ペアワイズ加算 `Array.sum_pairwise`、Kahan-Babuška-Neumaier 補償加算 `Array.sum_kahan`、通常丸め内積 `Array.dot`、融合積和内積 `Array.dot_fma` が提供されています。
@@ -427,8 +427,8 @@ $"updated={items} folded={folded}"
 | `Array.skip` | `Copy<'a> => own i64 -> ref ['a] -> ['a]` | 先頭 `count` 個を除いた残りを返す（長さ超過はトラップ、負数は `0` 扱い） |
 | `Array.truncate` | `Copy<'a> => own i64 -> ref ['a] -> ['a]` | 先頭から最大 `count` 個を返す（長さを超えてもトラップしない） |
 | `Array.split_at` | `Copy<'a> => own i64 -> ref ['a] -> (['a] * ['a])` | 指定位置で前後2つの配列に分割する（範囲外はトラップ） |
-| `Array.take_while` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> ['a]` | 先頭から述語を満たす連続要素を切り出す |
-| `Array.skip_while` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> ['a]` | 先頭から述語を満たす連続要素を飛ばした残りを返す |
+| `Array.take_while` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> ['a]` | 先頭から条件関数を満たす連続要素を切り出す |
+| `Array.skip_while` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> ['a]` | 先頭から条件関数を満たす連続要素を飛ばした残りを返す |
 | `Array.chunk_by_size` | `Copy<'a> => own i64 -> ref ['a] -> [['a]]` | 最大 `size` 個ずつのチャンク配列に分割する（`size <= 0` はトラップ） |
 | `Array.split_into` | `Copy<'a> => own i64 -> ref ['a] -> [['a]]` | 最大 `count` 個の均等サイズチャンクに分割する（`count <= 0` はトラップ） |
 | `Array.windowed` | `Copy<'a> => own i64 -> ref ['a] -> [['a]]` | 長さ `size` のスライディングウィンドウ配列群を返す（`size <= 0` はトラップ） |
@@ -466,9 +466,9 @@ $"updated={items} folded={folded}"
 | `Array.map_fold_back` | `Copy<'a> => own ('a -> 'state -> ('b * 'state)) -> own 'state -> ref ['a] -> (['b] * 'state)` | 末尾から状態を引き回しながら要素変換と最終状態を得る |
 | `Array.collect` | `(Copy<'a>, Copy<'b>) => own ('a -> ['b]) -> ref ['a] -> ['b]` | 各要素から生成された配列を平坦に連結する（flatMap） |
 | `Array.choose` | `Copy<'a> => own ('a -> Maybe<'b>) -> ref ['a] -> ['b]` | `Some` を返した結果のみを抽出して配列にする |
-| `Array.filter` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> ['a]` | 述語を満たす要素のみを順序を保って集める |
+| `Array.filter` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> ['a]` | 条件関数を満たす要素のみを順序を保って集める |
 | `Array.where` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> ['a]` | `Array.filter` と同一 |
-| `Array.partition` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> (['a] * ['a])` | 述語が `true` の配列と `false` の配列に振り分ける |
+| `Array.partition` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> (['a] * ['a])` | 条件関数が `true` の配列と `false` の配列に振り分ける |
 | `Array.partition_with` | `Copy<'a> => own ('a -> Result<'b, 'c>) -> ref ['a] -> (['b] * ['c])` | `Ok` の値群と `Error` の値群の2配列に振り分ける |
 
 ### 畳み込み・スキャン
@@ -489,35 +489,35 @@ $"updated={items} folded={folded}"
 | `Array.scan` | `(Copy<'a>, Copy<'state>) => own ('state -> 'a -> 'state) -> own 'state -> ref ['a] -> ['state]` | 初期値と各ステップの累積状態からなる長さ `n + 1` の配列を返す |
 | `Array.scan_back` | `(Copy<'a>, Copy<'state>) => own ('a -> 'state -> 'state) -> own 'state -> ref ['a] -> ['state]` | 末尾からの累積状態配列（長さ `n + 1`）を返す |
 
-### 探索・述語判定・比較
+### 探索・条件判定・比較
 
 | 関数 | シグネチャ | 説明 |
 | --- | --- | --- |
-| `Array.exists` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> bool` | 述語を満たす要素が1つでもあれば `true` を返す（短絡評価） |
+| `Array.exists` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> bool` | 条件関数を満たす要素が1つでもあれば `true` を返す（短絡評価） |
 | `Array.existsr` | `own (ref 'a -> bool) -> ref ['a] -> bool` | 要素を共有借用して判定する `exists` |
-| `Array.exists2` | `(Copy<'a>, Copy<'b>) => own ('a -> 'b -> bool) -> ref ['a] -> ref ['b] -> bool` | 2配列の対応ペアで `exists` 判定を行う（長さ不一致は事前トラップ） |
-| `Array.forall` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> bool` | 全要素が述語を満たせば `true` を返す（空配列は `true`） |
+| `Array.exists2` | `(Copy<'a>, Copy<'b>) => own ('a -> 'b -> bool) -> ref ['a] -> ref ['b] -> bool` | 2配列の対応ペアで `exists` 判定する（長さ不一致は事前トラップ） |
+| `Array.forall` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> bool` | 全要素が条件関数を満たせば `true` を返す（空配列は `true`） |
 | `Array.forallr` | `own (ref 'a -> bool) -> ref ['a] -> bool` | 要素を共有借用して判定する `forall` |
-| `Array.forall2` | `(Copy<'a>, Copy<'b>) => own ('a -> 'b -> bool) -> ref ['a] -> ref ['b] -> bool` | 2配列の対応ペアで `forall` 判定を行う（長さ不一致は事前トラップ） |
-| `Array.count` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> i64` | 述語を満たす要素の個数を返す |
+| `Array.forall2` | `(Copy<'a>, Copy<'b>) => own ('a -> 'b -> bool) -> ref ['a] -> ref ['b] -> bool` | 2配列の対応ペアで `forall` 判定する（長さ不一致は事前トラップ） |
+| `Array.count` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> i64` | 条件関数を満たす要素の個数を返す |
 | `Array.countr` | `own (ref 'a -> bool) -> ref ['a] -> i64` | 要素を共有借用して数える `count` |
 | `Array.contains` | `Eq<'a> => own 'a -> ref ['a] -> bool` | 指定値と `==` で等しい要素が含まれるか判定する |
 | `Array.containsr` | `Eq<'a> => ref 'a -> ref ['a] -> bool` | 検索値を共有借用で渡す `contains` |
 | `Array.index_of` | `Eq<'a> => ref 'a -> ref ['a] -> Maybe<i64>` | 等しい最初の要素のインデックスを `Some` で返す（不在なら `None`） |
-| `Array.find` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> 'a` | 述語を満たす最初の要素を返す（不在ならトラップ） |
-| `Array.try_find` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> Maybe<'a>` | 述語を満たす最初の要素を `Some` で返す（不在なら `None`） |
-| `Array.find_back` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> 'a` | 述語を満たす最後の要素を返す（不在ならトラップ） |
-| `Array.try_find_back` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> Maybe<'a>` | 述語を満たす最後の要素を `Some` で返す |
-| `Array.findr` | `own (ref 'a -> bool) -> ref ['a] -> ref 'a` | 述語を満たす最初の要素への共有参照を返す（不在ならトラップ） |
-| `Array.try_findr` | `own (ref 'a -> bool) -> ref ['a] -> Maybe<ref 'a>` | 述語を満たす最初の要素への共有参照を `Some` で返す |
-| `Array.find_index` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> i64` | 述語を満たす最初のインデックスを返す（不在ならトラップ） |
-| `Array.try_find_index` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> Maybe<i64>` | 述語を満たす最初のインデックスを `Some` で返す |
-| `Array.find_index_back` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> i64` | 述語を満たす最後のインデックスを返す（不在ならトラップ） |
-| `Array.try_find_index_back` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> Maybe<i64>` | 述語を満たす最後のインデックスを `Some` で返す |
+| `Array.find` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> 'a` | 条件関数を満たす最初の要素を返す（不在ならトラップ） |
+| `Array.try_find` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> Maybe<'a>` | 条件関数を満たす最初の要素を `Some` で返す（不在なら `None`） |
+| `Array.find_back` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> 'a` | 条件関数を満たす最後の要素を返す（不在ならトラップ） |
+| `Array.try_find_back` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> Maybe<'a>` | 条件関数を満たす最後の要素を `Some` で返す |
+| `Array.findr` | `own (ref 'a -> bool) -> ref ['a] -> ref 'a` | 条件関数を満たす最初の要素への共有参照を返す（不在ならトラップ） |
+| `Array.try_findr` | `own (ref 'a -> bool) -> ref ['a] -> Maybe<ref 'a>` | 条件関数を満たす最初の要素への共有参照を `Some` で返す |
+| `Array.find_index` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> i64` | 条件関数を満たす最初のインデックスを返す（不在ならトラップ） |
+| `Array.try_find_index` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> Maybe<i64>` | 条件関数を満たす最初のインデックスを `Some` で返す |
+| `Array.find_index_back` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> i64` | 条件関数を満たす最後のインデックスを返す（不在ならトラップ） |
+| `Array.try_find_index_back` | `Copy<'a> => own ('a -> bool) -> ref ['a] -> Maybe<i64>` | 条件関数を満たす最後のインデックスを `Some` で返す |
 | `Array.pick` | `Copy<'a> => own ('a -> Maybe<'b>) -> ref ['a] -> 'b` | 最初に `Some` を返した変換結果を取り出す（不在ならトラップ） |
 | `Array.try_pick` | `Copy<'a> => own ('a -> Maybe<'b>) -> ref ['a] -> Maybe<'b>` | 最初に `Some` を返した変換結果を返す（不在なら `None`） |
 | `Array.equal` | `Eq<'a> => ref ['a] -> ref ['a] -> bool` | 2つの配列の長さと全対応要素が等しいか判定する |
-| `Array.compare_with` | `Copy<'a> => own ('a -> 'a -> i64) -> ref ['a] -> ref ['a] -> i64` | 比較関数による辞書式比較を行う |
+| `Array.compare_with` | `Copy<'a> => own ('a -> 'a -> i64) -> ref ['a] -> ref ['a] -> i64` | 比較関数による辞書式比較する |
 | `Array.bsearch` | `Ord<'a> => ref 'a -> ref ['a] -> Maybe<i64>` | 昇順整列済み配列を二分探索し、一致要素の先頭位置を `Some` で返す |
 
 ### 数値集計・重複除去・グループ化

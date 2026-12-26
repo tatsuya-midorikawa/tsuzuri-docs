@@ -54,7 +54,7 @@ let result =
 $"result={result} sum={Array.sum result}"
 ```
 
-`Seq.map` は要素の所有権を消費して変換し、`Seq.filter` は要素の共有参照 `ref 'a` を述語へ渡して真となる要素のみを通過させます。途中の `map` や `filter` の段階では配列は一切確保されません。
+`Seq.map` は要素の所有権を消費して変換し、`Seq.filter` は要素の共有参照 `ref 'a` を条件関数へ渡して真となる要素のみを通過させます。途中の `map` や `filter` の段階では配列は一切確保されません。
 
 ## `for ... in` ループとコレクションの反復
 
@@ -146,7 +146,7 @@ $"erased={Seq.to_array (choose_seq true)} in_place={sum_even_squares 5}"
 | `Seq.unfold` | `Capture<'state> => own ('state -> Maybe<('a * 'state)>) -> own 'state -> Seq<'a>` | 生成 $O(1)$ / 1要素ごとに遷移1回 | 初期状態から `None` が返るまで要素と次状態を遅延生成する |
 | `Seq.next` | `own Seq<'a> -> (Seq<'a> * Maybe<'a>)` | 先頭保持時 $O(1)$ / 遅延時ステップ1回分 | シーケンスを1段階消費し、残りのシーケンスと次要素の組を返す（組み込み） |
 | `Seq.map` | `Capture<'a> => own ('a -> 'b) -> own Seq<'a> -> Seq<'b>` | 生成 $O(1)$ / 全走査 $O(n)$ | 各要素に関数を遅延適用するシーケンスを返す |
-| `Seq.filter` | `Capture<'a> => own (ref 'a -> bool) -> own Seq<'a> -> Seq<'a>` | 生成 $O(1)$ / 全走査 $O(n)$ | 要素の共有参照が述語を満たすもののみを遅延抽出する |
+| `Seq.filter` | `Capture<'a> => own (ref 'a -> bool) -> own Seq<'a> -> Seq<'a>` | 生成 $O(1)$ / 全走査 $O(n)$ | 要素の共有参照が条件関数を満たすもののみを遅延抽出する |
 | `Seq.to_array` | `own Seq<'a> -> ['a]` | $O(n)$ | シーケンスを終端まで消費し、全要素を格納した所有配列を返す |
 
 ## 関連項目

@@ -41,7 +41,7 @@ $"doubled={doubled} q={q} r={r} fits={fits}"
 | `Display` / `Parse` | 10 進文字列との相互変換（`Parse` は `of_string` と同仕様） | `Parse` 失敗時は `None` |
 | `Hash` / `Default` | `HashMap` 等のキー利用に対応、`Default.default` は `0I` | なし |
 
-`BigInt` にはビット論理演算子や `as i64` キャストはありません。固定幅整数への変換には範囲検査を行う `BigInt.to_i64` を使用します。
+`BigInt` にはビット論理演算子や `as i64` キャストはありません。固定幅整数への変換には範囲検査する `BigInt.to_i64` を使用します。
 
 ## 公開関数一覧（全 4 関数）
 

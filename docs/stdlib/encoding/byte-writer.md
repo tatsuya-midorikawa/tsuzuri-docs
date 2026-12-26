@@ -6,7 +6,7 @@ HTML テンプレート生成、HTTP レスポンス構築、Server-Sent Events�
 
 ## 要点
 
-- `ref mut Vec<ubyte>` に追記する **18 関数**と、固定容量スライスへ書き込む `ByteWriter.SliceWriter { r }` 向けの **17 関数**の計 **35 公開関数**、およびエラー共用体 `ByteWriter.Error`（`BufferFull | InvalidPercentEscape`、`Eq` 導出）を提供します。
+- `ref mut Vec<ubyte>` に追記する **18 関数**と、固定容量スライスへ書き込む `ByteWriter.SliceWriter { r }` 向けの **17 関数**の計 **35 公開関数**、およびエラー共用体 `ByteWriter.Error`（`BufferFull | InvalidPercentEscape`、`Eq` 実装済み）を提供します。
 - `Vec.with_cap` で十分な容量を事前確保した `Vec<ubyte>` への全書出し操作（UTF-16 `string` の直接 UTF-8 変換、整数・浮動小数点数フォーマット、HTML・JSON・URL エスケープおよび URL デコードを含む）は、実行時のヒープ確保 **0 回** で動作します。
 - `ByteWriter.SliceWriter { r }` の全 17 関数は静的にも `@no_alloc`・`@no_copy` を満たし、バッファ残容量不足時はトラップせず `Result.Error ByteWriter.BufferFull` を返してカーソル位置 `pos` を呼び出し前の位置へ復元します。
 - HTML5/OWASP・JSON 文字列内容・URL パーセント符号化／復号のスキャンには、ポータブルな 128 ビット SIMD（`i8ux16`・`mask8x16`・`Simd.to_bitmask`・`Int.trailing_zeros`）による 16 バイト一括判定と無害区間の一括コピー（`Vec.extend_slice` / `Array.blit`）を用い、16 バイト未満の末尾はスカラー処理で補います。全 5 ネイティブホストおよび WebAssembly（`-O0`・`-O3`）で完全に同一のバイト列を生成します。

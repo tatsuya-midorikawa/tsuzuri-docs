@@ -132,8 +132,8 @@ $"lengths={lengths} has_fig={has_fig}"
 | `List.skip` | `Copy<'a> => own i64 -> ref [\|'a\|] -> [\|'a\|]` | 先頭 `count` 個を除いた残りを複製して返す（長さ超過はトラップ） |
 | `List.truncate` | `Copy<'a> => own i64 -> ref [\|'a\|] -> [\|'a\|]` | 先頭から最大 `count` 個を返す |
 | `List.split_at` | `Copy<'a> => own i64 -> ref [\|'a\|] -> ([\|'a\|] * [\|'a\|])` | 指定位置で前後2つのリストに分割する |
-| `List.take_while` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> [\|'a\|]` | 先頭から述語を満たす連続要素を切り出す |
-| `List.skip_while` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> [\|'a\|]` | 先頭から述語を満たす連続要素を飛ばした残りを返す |
+| `List.take_while` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> [\|'a\|]` | 先頭から条件関数を満たす連続要素を切り出す |
+| `List.skip_while` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> [\|'a\|]` | 先頭から条件関数を満たす連続要素を飛ばした残りを返す |
 | `List.chunk_by_size` | `Copy<'a> => own i64 -> ref [\|'a\|] -> [\|[\|'a\|]\|]` | 最大 `size` 個ずつの部分リスト群に分割する（`size <= 0` はトラップ） |
 | `List.split_into` | `Copy<'a> => own i64 -> ref [\|'a\|] -> [\|[\|'a\|]\|]` | 最大 `count` 個の均等サイズ部分リストに分割する（`count <= 0` はトラップ） |
 | `List.windowed` | `Copy<'a> => own i64 -> ref [\|'a\|] -> [\|[\|'a\|]\|]` | 長さ `size` のスライディングウィンドウリスト群を返す |
@@ -171,9 +171,9 @@ $"lengths={lengths} has_fig={has_fig}"
 | `List.map_fold_back` | `Copy<'a> => own ('a -> 'state -> ('b * 'state)) -> own 'state -> ref [\|'a\|] -> ([\|'b\|] * 'state)` | 末尾から変換と状態畳み込みを同時に行う |
 | `List.collect` | `(Copy<'a>, Copy<'b>) => own ('a -> [\|'b\|]) -> ref [\|'a\|] -> [\|'b\|]` | 各要素が生成したリストを平坦に連結する |
 | `List.choose` | `Copy<'a> => own ('a -> Maybe<'b>) -> ref [\|'a\|] -> [\|'b\|]` | `Some` の結果のみを集めたリストを返す |
-| `List.filter` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> [\|'a\|]` | 述語を満たす要素のみを順序を保って抽出する |
+| `List.filter` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> [\|'a\|]` | 条件関数を満たす要素のみを順序を保って抽出する |
 | `List.where` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> [\|'a\|]` | `List.filter` と同一 |
-| `List.partition` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> ([\|'a\|] * [\|'a\|])` | 述語が `true` のリストと `false` のリストに分割する |
+| `List.partition` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> ([\|'a\|] * [\|'a\|])` | 条件関数が `true` のリストと `false` のリストに分割する |
 | `List.partition_with` | `Copy<'a> => own ('a -> Result<'b, 'c>) -> ref [\|'a\|] -> ([\|'b\|] * [\|'c\|])` | `Ok` 群と `Error` 群の2リストに振り分ける |
 | `List.fold` | `Copy<'a> => own ('state -> 'a -> 'state) -> own 'state -> ref [\|'a\|] -> 'state` | 先頭から左畳み込みを行う（読み取りビュー渡しにより非 `Copy` 可） |
 | `List.foldr` | `('state -> ref 'a -> 'state) -> 'state -> ref [\|'a\|] -> 'state` | 共有参照を受け取る組み込み左畳み込み（`fold_owned` は所有値固定） |
@@ -190,27 +190,27 @@ $"lengths={lengths} has_fig={has_fig}"
 
 | 関数 | シグネチャ | 説明 |
 | --- | --- | --- |
-| `List.exists` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> bool` | 述語を満たす要素が存在するか判定する（短絡評価） |
-| `List.existsr` | `own (ref 'a -> bool) -> ref [\|'a\|] -> bool` | 共有参照述語による `exists` |
-| `List.exists2` | `(Copy<'a>, Copy<'b>) => own ('a -> 'b -> bool) -> ref [\|'a\|] -> ref [\|'b\|] -> bool` | 2リストの対応ペアで `exists` 判定を行う |
-| `List.forall` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> bool` | 全要素が述語を満たすか判定する |
-| `List.forallr` | `own (ref 'a -> bool) -> ref [\|'a\|] -> bool` | 共有参照述語による `forall` |
-| `List.forall2` | `(Copy<'a>, Copy<'b>) => own ('a -> 'b -> bool) -> ref [\|'a\|] -> ref [\|'b\|] -> bool` | 2リストの対応ペアで `forall` 判定を行う |
+| `List.exists` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> bool` | 条件関数を満たす要素が存在するか判定する（短絡評価） |
+| `List.existsr` | `own (ref 'a -> bool) -> ref [\|'a\|] -> bool` | 共有参照を受け取る条件関数による `exists` |
+| `List.exists2` | `(Copy<'a>, Copy<'b>) => own ('a -> 'b -> bool) -> ref [\|'a\|] -> ref [\|'b\|] -> bool` | 2リストの対応ペアで `exists` 判定する |
+| `List.forall` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> bool` | 全要素が条件関数を満たすか判定する |
+| `List.forallr` | `own (ref 'a -> bool) -> ref [\|'a\|] -> bool` | 共有参照を受け取る条件関数による `forall` |
+| `List.forall2` | `(Copy<'a>, Copy<'b>) => own ('a -> 'b -> bool) -> ref [\|'a\|] -> ref [\|'b\|] -> bool` | 2リストの対応ペアで `forall` 判定する |
 | `List.contains` | `Eq<'a> => own 'a -> ref [\|'a\|] -> bool` | 指定値と等しい要素が含まれるか判定する |
 | `List.containsr` | `Eq<'a> => ref 'a -> ref [\|'a\|] -> bool` | 検索値を共有借用で受け取る `contains` |
-| `List.find` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> 'a` | 述語を満たす最初の要素を返す（不在ならトラップ） |
-| `List.try_find` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> Maybe<'a>` | 述語を満たす最初の要素を `Some` で返す |
-| `List.find_back` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> 'a` | 述語を満たす最後の要素を返す（不在ならトラップ） |
-| `List.try_find_back` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> Maybe<'a>` | 述語を満たす最後の要素を `Some` で返す |
-| `List.findr` | `own (ref 'a -> bool) -> ref [\|'a\|] -> ref 'a` | 述語を満たす最初の要素への共有参照を返す（不在ならトラップ） |
-| `List.try_findr` | `own (ref 'a -> bool) -> ref [\|'a\|] -> Maybe<ref 'a>` | 述語を満たす最初の要素への共有参照を `Some` で返す |
-| `List.find_index` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> i64` | 述語を満たす最初の位置を返す（不在ならトラップ） |
-| `List.try_find_index` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> Maybe<i64>` | 述語を満たす最初の位置を `Some` で返す |
-| `List.find_index_back` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> i64` | 述語を満たす最後の位置を返す（不在ならトラップ） |
-| `List.try_find_index_back` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> Maybe<i64>` | 述語を満たす最後の位置を `Some` で返す |
+| `List.find` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> 'a` | 条件関数を満たす最初の要素を返す（不在ならトラップ） |
+| `List.try_find` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> Maybe<'a>` | 条件関数を満たす最初の要素を `Some` で返す |
+| `List.find_back` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> 'a` | 条件関数を満たす最後の要素を返す（不在ならトラップ） |
+| `List.try_find_back` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> Maybe<'a>` | 条件関数を満たす最後の要素を `Some` で返す |
+| `List.findr` | `own (ref 'a -> bool) -> ref [\|'a\|] -> ref 'a` | 条件関数を満たす最初の要素への共有参照を返す（不在ならトラップ） |
+| `List.try_findr` | `own (ref 'a -> bool) -> ref [\|'a\|] -> Maybe<ref 'a>` | 条件関数を満たす最初の要素への共有参照を `Some` で返す |
+| `List.find_index` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> i64` | 条件関数を満たす最初の位置を返す（不在ならトラップ） |
+| `List.try_find_index` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> Maybe<i64>` | 条件関数を満たす最初の位置を `Some` で返す |
+| `List.find_index_back` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> i64` | 条件関数を満たす最後の位置を返す（不在ならトラップ） |
+| `List.try_find_index_back` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> Maybe<i64>` | 条件関数を満たす最後の位置を `Some` で返す |
 | `List.pick` | `Copy<'a> => own ('a -> Maybe<'b>) -> ref [\|'a\|] -> 'b` | 最初に `Some` を返した変換結果を取り出す（不在ならトラップ） |
 | `List.try_pick` | `Copy<'a> => own ('a -> Maybe<'b>) -> ref [\|'a\|] -> Maybe<'b>` | 最初に `Some` を返した変換結果を返す |
-| `List.compare_with` | `Copy<'a> => own ('a -> 'a -> i64) -> ref [\|'a\|] -> ref [\|'a\|] -> i64` | 比較関数による辞書式比較を行う |
+| `List.compare_with` | `Copy<'a> => own ('a -> 'a -> i64) -> ref [\|'a\|] -> ref [\|'a\|] -> i64` | 比較関数による辞書式比較する |
 | `List.sum` | `Numeric<'a> => ref [\|'a\|] -> 'a` | 全要素の総和（空リストは `0`、整数はラップアラウンド） |
 | `List.sum_by` | `(Copy<'a>, Numeric<'b>) => own ('a -> 'b) -> ref [\|'a\|] -> 'b` | 射影結果の総和 |
 | `List.average` | `Float<'a> => ref [\|'a\|] -> 'a` | 浮動小数点リストの平均（空リストはトラップ） |

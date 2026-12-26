@@ -91,7 +91,7 @@ test "out-of-bounds access traps with kind 3" =
 | `5` | `allocation failed` | アロケータからのメモリ確保失敗（OOM） |
 | `6` | `range step is zero` | ステップ幅 `0` の範囲生成 |
 | `7` | `non-exhaustive match` | 非網羅 `match` の到達または `unreachable ()` |
-| `8` | `pattern mismatch` | 反駁可能パターンの不一致 |
+| `8` | `pattern mismatch` | 条件付きパターンの不一致 |
 | `9` | `string length overflow` | 文字列連結や繰り返しによる最大長超過 |
 | `10` | `numeric runtime trap` | 数値ランタイム補助関数での定義域・変換トラップ |
 | `11` | `wasm runtime trap` | WebAssembly 専用トラップ（`Domain.run` 非対応ターゲットのため出現しない） |

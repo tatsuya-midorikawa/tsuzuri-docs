@@ -10,7 +10,7 @@ macOS（Apple Silicon）ターゲットでは、Objective-C のクラスを Tsuz
 
 - `extern class NSWindow : NSResponder { ... }` で Objective-C クラスを所有型として宣言します。代入や引数渡しはムーブとして扱われ、スコープ終了時に自動解放されます。`nil` はゼロコストのポインタニッチ表現により `Maybe<C>` の `None` で表します。
 - 既定のクラスは生成元の OS スレッドに拘束されます（`extern type local` と同一の `pinned` 規則）。スレッド間で安全に共有できる不変クラスには `extern class sync`、AppKit の `NSWindow` や `NSView` のようにプロセスのメインスレッド専用となるクラスには `extern class main` を指定します。
-- メソッド呼び出し `C.member (ref receiver) args...` は適切な C 関数型を持つ `objc_msgSend` への直接呼び出しにコンパイルされます。`bool` は Objective-C の `BOOL`、`f32` / `f64` は浮動小数点レジスタ、`@c_layout` レコードは C 構造体の値渡し・値返しに対応します。
+- メソッド呼び出し `C.member (ref receiver) args...` はシグネチャに対応する C 関数型へキャストした `objc_msgSend` への直接呼び出しにコンパイルされます。`bool` は Objective-C の `BOOL`、`f32` / `f64` は浮動小数点レジスタ、`@c_layout` レコードは C 構造体の値渡し・値返しに対応します。
 - 戻り値オブジェクトの参照カウント管理は Cocoa の標準命名規則（`alloc`・`new`・`copy`・`mutableCopy`・`init` メソッドファミリ）に従って自動化され、必要に応じて `@returns_retained` / `@returns_not_retained` で明示的に上書きできます。
 - コンパイラ組み込みモジュール `ObjC` が、明示的な参照カウント増加 `retain`、ゼロコストの基底型変換 `upcast` / `upcast_owned`、実行時型検査付き変換 `downcast`、セレクタ定数 `sel`、定数 `NSString` リテラル `literal`、autorelease pool のスコープ `pool`、弱参照 `ObjC.Weak<C>`（`weak`・`load`・`dup_weak`）、および受け取った例外の型 `Exception` と名前・理由の取り出し `exc_name` / `exc_reason` を提供します。
 - Cocoa の `NSError **` のようなオブジェクト出力引数は `ref mut Maybe<C>` で宣言し、Clang ARC と同じ pass-by-writeback で受け取ります（[オブジェクト出力引数](#オブジェクト出力引数nserror-)）。
@@ -61,7 +61,7 @@ extern class sync NSNumber : NSObject
 - **複製とコンテナ格納**: クラス型の値は `Copy` も `Clone` も実装しません。同一オブジェクトへの新たな所有参照を作るには `ObjC.retain` を呼び出します。値はレコード・判別共用体・タプル・`Maybe`・`Vec`・配列の要素としてそのまま格納できます。
 - **`nil` の型安全な表現**: `Maybe<C>` はタグなしの 1 ポインタ（8 バイト）で表現され、`None` が `nil` に対応します。`Maybe` でラップされていない `C` や `ref C` の位置にホスト側から `nil` が渡されると、境界検査により即座に `null extern handle` トラップが発生します。
 - **基底クラスとの修飾子整合性**: `sync` クラスを継承する派生クラスは自身も `sync` でなければならず（違反時は `E1008` `objc_class_sync_base`）、`main` クラスを継承する派生クラスは自身も `main` でなければなりません（違反時は `E1008` `objc_class_main_base`）。`sync` と `main` の同時指定は `E0002`（`extern_type_modifier_conflict`）です。
-- **`main_thread` 効果の検査**: `extern class main` の値を扱う関数や、そのクラスへメッセージを送信する関数（レシーバを取らないクラスメソッド呼び出しを含む）には `main_thread` 効果が推論されます。これらの関数を実行できるのは、エントリーポイント `main` から直接たどれる呼び出し、[`MainThread.post` / `MainThread.after`](../stdlib/sync/mainthread.md) に `Owned.function` で直接渡したクロージャ、および入口でスレッド検査を行うコールバック・`FnPtr`・`export def` に限られます。`tzroutine` 等で起動すると `E1013`（`main_thread_code_spawned`）、一般の関数値として束縛・格納すると `E1013`（`main_thread_function_value`）となります（詳細は [ネイティブ連携と C ABI](./native-interop.md#メインスレッド専用ハンドルextern-type-main) を参照）。
+- **`main_thread` 効果の検査**: `extern class main` の値を扱う関数や、そのクラスへメッセージを送信する関数（レシーバを取らないクラスメソッド呼び出しを含む）には `main_thread` 効果が推論されます。これらの関数を実行できるのは、エントリーポイント `main` から直接たどれる呼び出し、[`MainThread.post` / `MainThread.after`](../stdlib/sync/mainthread.md) に `Owned.function` で直接渡したクロージャ、および入口でスレッド検査するコールバック・`FnPtr`・`export def` に限られます。`tzroutine` 等で起動すると `E1013`（`main_thread_code_spawned`）、一般の関数値として束縛・格納すると `E1013`（`main_thread_function_value`）となります（詳細は [ネイティブ連携と C ABI](./native-interop.md#メインスレッド専用ハンドルextern-type-main) を参照）。
 
 ## メソッド宣言とメッセージ送信
 
@@ -445,7 +445,7 @@ def count_first_two :: ref NSArray -> i64 = \items ->
 | `ObjC.retain` | `ref C -> C` | `objc_retain` を呼び出し、同じオブジェクトを指す新たな所有値 `C` を返す |
 | `ObjC.upcast` | `ref C -> ref B` | 派生クラスの共有借用を基底クラス `B` の共有借用として扱う（実行時コストゼロ） |
 | `ObjC.upcast_owned` | `C -> B` | 派生クラスの所有値を基底クラス `B` の所有値へ変換する（実行時コストゼロ） |
-| `ObjC.downcast` | `ref C -> Maybe<D>` | `isKindOfClass:` 相当の実行時型検査を行い、`D` のインスタンスであれば retain して `Some`、そうでなければ `None` を返す |
+| `ObjC.downcast` | `ref C -> Maybe<D>` | `isKindOfClass:` 相当の実行時型検査し、`D` のインスタンスであれば retain して `Some`、そうでなければ `None` を返す |
 | `ObjC.sel` | `string -> ObjC.Sel` | 文字列リテラルまたは `const` 文字列定数からセレクタ `ObjC.Sel` を取得する |
 | `ObjC.literal` | `string -> NSString` | 補間を含まない文字列リテラルから静的定数 `NSString`（Objective-C の `@"..."` 相当）を生成する |
 | `ObjC.pool` | `(unit -> 'a) -> 'a` | コールバックを autorelease pool の中で 1 回呼び出して戻り値を返す。`tzroutine` 上では実行中の OS スレッドへの固定を兼ねる（[Autorelease Pool](#autorelease-poolobjcpool)）。関数値としても渡せる |

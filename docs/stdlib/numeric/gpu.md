@@ -18,7 +18,7 @@
 
 ## 引数の順序
 
-[標準ライブラリの設計規約](../conventions.md)において、`Gpu.Device` はリソースハンドルの免除カテゴリに属するため、共有借用 `ref Gpu.Device` が第 1 引数に置かれ、対象の `Gpu.Buffer<'a>` は `Gpu.map (ref device) f buffer`・`Gpu.map2 (ref device) f (ref left) (ref right)`・`Gpu.reduce (ref device) init f (ref buffer)`・`Gpu.matmul (ref device) m k n (ref left) (ref right)`・`Gpu.to_array buffer` のとおり最後の引数に置かれます。書き込む対象の `Gpu.Surface` も最後で、`Gpu.present (ref pixels) (ref mut surface)`・`Gpu.resize width height (ref mut surface)` です（`Gpu.surface (ref device) width height layer` は `Surface` を作る関数です）。ただし、カーネル抽出を伴う関数群（`init`・`map`・`map2`・`reduce`・`matmul`・各 `*_relaxed`・`from_array`）は直接の完全適用が必須であり、`|>` による部分適用形式も `E1018` となる点に注意してください（`Gpu.to_array` はパイプライン利用が可能です）。
+[標準ライブラリの設計規約](../conventions.md)では、`Gpu.Device` はリソースハンドルの免除カテゴリに属するため、共有借用 `ref Gpu.Device` が第 1 引数に置かれ、対象の `Gpu.Buffer<'a>` は `Gpu.map (ref device) f buffer`・`Gpu.map2 (ref device) f (ref left) (ref right)`・`Gpu.reduce (ref device) init f (ref buffer)`・`Gpu.matmul (ref device) m k n (ref left) (ref right)`・`Gpu.to_array buffer` のとおり最後の引数に置かれます。書き込む対象の `Gpu.Surface` も最後で、`Gpu.present (ref pixels) (ref mut surface)`・`Gpu.resize width height (ref mut surface)` です（`Gpu.surface (ref device) width height layer` は `Surface` を作る関数です）。ただし、カーネル抽出を伴う関数群（`init`・`map`・`map2`・`reduce`・`matmul`・各 `*_relaxed`・`from_array`）は直接の完全適用が必須であり、`|>` による部分適用形式も `E1018` となる点に注意してください（`Gpu.to_array` はパイプライン利用が可能です）。
 
 ## 基本的な使い方（CPU 参照・明示的フォールバック・`Gpu.Auto`）
 
