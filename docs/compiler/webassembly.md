@@ -78,7 +78,7 @@ const scaled = api.withBorrowed("f64", 3, (buf) => {
 console.log(scaled);
 ```
 
-- **トラップ時の安全なインスタンス再生成**: Tsuzuri はトラップ時にスタックアンワインドを行わないため、一度 `RuntimeError` を起こしたインスタンスのヒープやシャドウスタックは再利用できません。グルーはトラップを捕捉すると `{ reason, site, kind, path, line, column }` を持つ `TsuzuriTrap` 例外を送出して古いインスタンスを破棄し、次回の呼び出し時に新しいインスタンスを再生成します（Chrome メインスレッドで 8 MB 超のモジュールを扱う場合のみ同期再生成が制限されるため、`await api.ready()` を呼んで非同期に再生成します）。
+- **トラップ時の安全なインスタンス再生成とビュー保護**: Tsuzuri はトラップ時にスタックアンワインドを行わないため、一度 `RuntimeError` を起こしたインスタンスのヒープやシャドウスタックは再利用できません。グルーはトラップを捕捉すると `{ reason, site, kind, path, line, column }` を持つ `TsuzuriTrap` 例外を送出して古いインスタンスを破棄し、次回の呼び出し時に新しいインスタンスを再生成します（ホストインポート関数が同一境界を再入呼び出しして失敗した場合も、外側の呼び出しは同じ失敗を返して古いインスタンスを破棄します。Chrome メインスレッドで 8 MB 超のモジュールを扱う場合のみ同期再生成が制限されるため、`await api.ready()` を呼んで非同期に再生成します）。また、`Borrowed.view()` で取得した線形メモリ上の TypedArray ビューを他の引数と並べてエクスポートへ渡す場合も、引数書き込みに伴う `memory.grow` でデタッチされる前に組み込みゲッター経由で安全にスナップショットされます。
 - **グルーを使わない生 ABI 呼び出し時の注意**: 直接 `WebAssembly.instantiate` を使うホストでは、呼び出しのたびに線形メモリが拡張（`memory.grow`）される可能性があるため、`DataView` や `TypedArray` ビューは毎回 `instance.exports.memory.buffer` から取り直してください。所有戻り値の 16 バイトディスクリプタ（オフセット 0 が `u32` ポインタ、オフセット 8 が `i64` 長さ）と要素バッファの双方は `tsuzuri_free` で解放し、トラップ発生後はインスタンスを破棄します（リポジトリの `src/runtime/trap-boundary.mjs` の `createBoundary` でも同等の管理が可能です）。
 
 ## 線形メモリ・スタック・サイズ最適化
@@ -97,7 +97,7 @@ WebAssembly のオプション機能は、実行エンジンの互換性を損�
 
 ### 2. `tail-call`（保証された末尾呼び出し）
 
-同一再帰グループ内の相互末尾呼び出しを WebAssembly の `return_call` 命令へ出力します（Node.js 20 以降および現行モダンブラウザで動作）。`-O0` でも相互再帰がコールスタックを消費せず、`RangeError: Maximum call stack size exceeded` を回避できます。
+同一再帰グループ内の相互末尾呼び出しを WebAssembly の `return_call` 命令へ出力します（Node.js 20 以降および現行モダンブラウザで動作。リンク時は `wasm-ld` に `-mllvm -mattr=+tail-call` を渡し、ThinLTO 構成でも `return_call` を保持します）。`-O0` でも相互再帰がコールスタックを消費せず、`RangeError: Maximum call stack size exceeded` を回避できます。
 
 ### 3. `threads`（Web Worker / 共有メモリ並列処理）
 

@@ -30,7 +30,7 @@
 | フラグ | 既定値 | 対象コマンドと動作 |
 | --- | --- | --- |
 | `-O0`, `-O1`, `-O2`, `-O3` | `build` / `run` / `script` / `bench` は `-O3`、`test` / `repl` は `-O0` | LLVM 最適化レベル。数値の丸め・NaN・符号付きゼロ・折り返し・トラップの意味を完全に保持 |
-| `-Os`, `-Oz` | 未指定時は `-O3` | `build`・`run` 専用。コードサイズを優先する LLVM 最適化（`-Oz` はより強くサイズを縮小） |
+| `-Os`, `-Oz` | 未指定時は `-O3` | `build`・`run` 専用。コードサイズを優先する LLVM 最適化（型付き AST 簡約を省き、IR 関数定義へ `optsize`／`minsize` 属性を付与。`-Oz` はより強くサイズを縮小） |
 | `--cpu generic\|native` | `generic` | `build`・`run`・`repl`・`script` のネイティブコード生成における CPU 命令セット選択。`native` はビルド機の ISA（AVX2 / AVX512-FP16 / SVE 等）を使用する（クロスコンパイル時は使用不可） |
 | `--backend llvm\|fast` | `-O0` の適格ビルドは自動 `fast`（ほかは `llvm`） | `build`・`run`・`test` のコード生成器。`fast` は `-O0` の LLVM IR を Clang を介さずコンパイラ内蔵バックエンド（ネイティブ全 5 ホストは Cranelift、`wasm32` は直接命令出力）で機械語へ変換（コンパイラビルド時に Cargo の `--features fast-backend` が必要。未指定の `-O0` ビルドでは対応構成で自動選択され、非対応構成は透過的に `llvm` へフォールバック。`--profile-*`・`--emit-relocs`・`--bolt-use` 等は `llvm` 専用） |
 | `--debug-map` | オフ | `build` の macOS の `-g` 付き `--emit exe` と、`test --index N -g -o PATH` のランナー専用。ビルドを codegen unit に分割し、DWARF をビルドキャッシュの unit のオブジェクト（`units/`）に残して、`dsymutil` の実行と `<output>.dwarf` の生成を省略（全 unit のオブジェクトをキャッシュに保持できないビルドは `.dwarf` を生成。[デバッグ](./debugging.md#macos-の-debug-map-ビルド--debug-map)） |
@@ -92,7 +92,7 @@
 | `test` / `bench` | `--list` | テストやベンチマークを実行せず番号・モジュール・名前を一覧表示 |
 | `test` / `bench` | `--filter TEXT` | `モジュール.名前` に `TEXT` を含む項目のみを実行 |
 | `test` / `bench` | `--index N` | `--list` の番号 `N` のみを実行（複数指定可。`test -g -o PATH` では単一指定） |
-| `test` | `--coverage PATH` | 成功したネイティブテストの行・関数カバレッジを LCOV 形式で `PATH` に出力 |
+| `test` | `--coverage PATH` | 成功したネイティブテストの行・関数カバレッジを LCOV 形式で `PATH` に出力（ブロック内の早期終了文以降や標準 `Maybe`/`Result` 継続も別リージョンとして計数） |
 | `test` | `--seed N` | プロパティテスト（`Gen.for_all`）の 64-bit 乱数シードを指定 |
 | `test` | `--affected BASE` | `BASE` からの変更が影響するテストのみを知識グラフで選別して実行 |
 | `test` | `--doc` | ソース内の `test` 宣言ではなく `///` 内のドキュメントコード例を検証 |
