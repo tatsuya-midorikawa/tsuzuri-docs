@@ -56,7 +56,7 @@ open --stdout out.txt out/Probe.app                    # LaunchServices 経由�
 
 Finder・Dock・`open` コマンド（LaunchServices）経由で起動されたアプリケーションのカレントディレクトリは `/` になります。上記の例では `out.txt` に `cwd=/` と `exe=<絶対パス>/out/Probe.app/Contents/MacOS/Probe` の 2 行が出力されます。したがって、バンドル内に同梱したリソースファイルを参照する際はカレントディレクトリに依存せず、[`Env.exe`](../stdlib/sys/env.md) が返すパスを基点に `../Resources/...` を解決してください。
 
-`-o` を省略した場合は入力パスの拡張子を `.app` に置換した名前（例: `Main.tz` なら `Main.app`）が使用されます。出力先パスが `.app` で終わらない場合や、`.app` を除いたベース名が空の場合は `E2000`（`output_extension_invalid`）になります。
+`-o` を省略した場合は入力パスの拡張子を `.app` に置換した名前（例: `Main.tz` なら `Main.app`）が使用されます。出力先パスが `.app` で終わらない場合、`.app` を除いたベース名が空の場合、または拡張子を除いた名前に XML 1.0 で使えない文字（`\t`・`\n`・`\r` 以外の制御文字、U+FFFE、U+FFFF）が含まれる場合は `E2000`（`output_extension_invalid`）になります。
 
 ## バンドル構造と生成される `Info.plist`
 
@@ -101,7 +101,7 @@ Name.app.trap.json                --trap-info 指定時のみ隣に出力
 | --- | --- | --- |
 | `min_version` | `"12.0"` 以降の OS バージョン文字列 | Mach-O コンパイル・リンク時のデプロイメントターゲット（`--emit exe` 等でも有効） |
 | `bundle_id` | 英数字・`-`・`.` からなる逆 DNS 名（空セグメント不可、例: `"dev.example.app"`） | `CFBundleIdentifier` およびコード署名の Identifier（`--emit app` では必須） |
-| `name` | `/` と制御文字を含まない非空文字列 | `CFBundleName` |
+| `name` | `/`・制御文字・XML 1.0 で使えない文字（U+FFFE・U+FFFF）を含まない非空文字列 | `CFBundleName` |
 | `version` | `.` 区切りの 1〜3 個の非負整数（各 `0`〜`2147483647`） | `CFBundleShortVersionString` |
 | `build` | `version` と同一形式 | `CFBundleVersion` |
 | `icon` | `.icns` ファイルへの相対パス（マジックバイトと長さを検証） | `Contents/Resources/<ファイル名>` へコピーし、`CFBundleIconFile` に設定 |

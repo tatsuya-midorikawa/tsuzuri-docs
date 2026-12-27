@@ -141,8 +141,8 @@ $"copied={copied} pos={BufIo.pos cur_ref} rem={(BufIo.rem cur_ref).length}"
 
 ### `max_bytes` 上限付き `read_until` / `read_line` とチャンク跨ぎ `\r\n` 除去
 
-- **`BufIo.read_until delimiter max_bytes (ref mut output) (ref mut r)`**: SIMD の `Bytes.find` で内部バッファを走査し、`delimiter` を含む最大 `max_bytes` バイトを `output` へ追記して追記バイト数を返します（直ちの EOF は `Ok 0`、`max_bytes < 0` は `Os.InvalidInput` の `IoError`）。`max_bytes` バイト読み進めても `delimiter` が現れなかった場合は、ちょうど `max_bytes` バイトだけを消費・追記した時点で `Result.Error BufIo.LimitExceeded` を返し、**後続のバイト列は欠落や重複なく `r` 内にそのまま残ります**。
-- **`BufIo.read_line max_bytes (ref mut output) (ref mut r)`**: 改行文字を含めて最大 `max_bytes` バイトを走査し、末尾の `\n` または `\r\n`（`\r` と `\n` が別々のチャンク・読み込み境界に分かれて到着した場合を含む）を `output` から除去します。空行や改行で終わらない最終行を含め 1 行読み取れたときは `Ok true`、直ちの EOF では `Ok false` を返します。`output` の末尾へ追記する仕様のため、ループで行ごとに再利用する場合は各反復で `Vec.clear_mut` を呼び出します。
+- **`BufIo.read_until delimiter max_bytes (ref mut output) (ref mut r)`**: SIMD の `Bytes.find` で内部バッファを走査し、`delimiter` を含む最大 `max_bytes` バイトを `output` へ追記して追記バイト数を返します（直ちの EOF は `Ok 0`、`max_bytes < 0` は `Os.InvalidInput` の `IoError`）。`max_bytes` バイト読み進めても `delimiter` が現れなかった場合や下位ストリームがエラーを返した場合も、それまでに読んだバイトは `output` に追記された状態で `Result.Error BufIo.LimitExceeded` / `Result.Error (BufIo.IoError _)` を返し、**後続のバイト列は欠落や重複なく `r` 内にそのまま残ります**。
+- **`BufIo.read_line max_bytes (ref mut output) (ref mut r)`**: 改行文字を含めて最大 `max_bytes` バイトを走査し、末尾の `\n` または `\r\n`（`\r` と `\n` が別々のチャンク・読み込み境界に分かれて到着した場合を含む）を `output` から除去します。空行や改行で終わらない最終行を含め 1 行読み取れたときは `Ok true`、直ちの EOF では `Ok false` を返します。`read_line` が `IoError` や `LimitExceeded` を返した後に、間にほかの読み取りを挟まず同じ `output` で呼び直すと、行の続きを読む動作（境界を跨ぐ `\r\n` 除去と改行なし最終行の `Ok true` を含む）が維持されます。`output` の末尾へ追記する仕様のため、ループで行ごとに再利用する場合は行が `Ok true` で返った後だけに `Vec.clear_mut` を呼び出します。
 - **`rinner`・`rinner_mut`・`into_rinner`**: `rinner_mut` から下位ストリームを直接読み取ると `BufIo.buffered` 内の先読みデータを通過してしまう点、および `into_rinner` でアンラップすると未消費バッファ内データが破棄される点に注意してください。
 
 ```tsuzuri run=fill=3,3,4%20limit_err=true%20taken=4%20rest=ef%20crlf=ok

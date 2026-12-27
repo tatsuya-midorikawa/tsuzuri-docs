@@ -80,7 +80,7 @@ $"expired_err={expired_err} inherited={inherited} parent_alive={parent_alive}"
 
 `Context.after_func ctx f` は、`ctx` がキャンセルされた時点で所有クロージャ `f`（[`Owned.Function<unit, unit>`](../memory/owned.md)）を新しい `tzroutine` 上で 1 回起動します（登録時点で既にキャンセル済みであれば即座に起動します）。
 
-戻り値の `Context.AfterFunc` ハンドルに対して `Context.stop_after` を呼ぶと、まだコールバックが起動していなければ登録を解除して `true` を返し、すでに起動済みであれば `false` を返します。また `Context.AfterFunc` ハンドル自体が `Drop` された際も未実行のコールバックは自動的に解除されるため、コールバックを有効に保つ間は戻り値のハンドルを変数に保持してください。
+戻り値の `Context.AfterFunc` ハンドルに対して `Context.stop_after` を呼ぶと、まだコールバックが起動していなければ登録を解除して `true` を返し、すでに起動済みであれば `false` を返します。また `Context.AfterFunc` ハンドル自体が `Drop` された際も未実行のコールバックは自動的に解除されるため、コールバックを有効に保つ間は戻り値のハンドルを変数に保持してください。なお、`Context` のハンドルが先に `Drop` されても、残っている `done` チャネルと `Context.AfterFunc` のハンドルには親のキャンセルと期限が引き続き届きます。
 
 ```tsuzuri run=stopped_early%3Dtrue%20ran_on_cancel%3Dcleanup-done
 let root = Context.background ()

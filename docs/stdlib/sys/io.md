@@ -132,6 +132,7 @@ def main :: unit -> i32 = \() ->
 - 行末の `\n`（LF）および `\r\n`（CRLF）は取り除かれますが、単独の `\r`（CR）は保持されます。
 - 入力ストリームの終端（EOF）に達している場合は `Ok None` を返します。
 - 入力バイト列が妥当な UTF-8 でない場合は置換文字（`U+FFFD`）に置き換えず、`Error IO.InvalidEncoding` を返します。
+- 単独のネイティブ実行ファイルおよび `--wasm-host wasi` では、`IO.gets` / `IO.try_gets` と `File.stdin ()` の `File.read` / `File.read_into` は 1 つの先読みバッファを共有するため、同じ標準入力から行読み込みとバイナリ読み込みを交互に行っても先読み済みのバイトは失われません。一方、ホスト C と同じ `FILE*` を共有する必要がある出力（`--emit object`・`--emit shared`、および外部オブジェクト・ライブラリをリンクするか利用者モジュールの `extern` 関数が最終 IR に残る実行ファイル）では `IO.gets` が C 標準ライブラリの `stdin` バッファを使うため、`IO.gets` と `File.stdin ()` を同一ストリーム上で混在させることはできません（混在が必要な場合は `BufIo.reader (File.stdin ())` を使用してください）。
 
 ### `try_*` 系とトラップ系の違い
 
