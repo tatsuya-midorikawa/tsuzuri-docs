@@ -99,7 +99,7 @@ match Polynomial.roots [6.0, -5.0, -2.0, 1.0] with
 | `Polynomial.fit` | `i64 -> ref Tensor.View<'a> -> ref Tensor.View<'a> -> Result<['a], Polynomial.Error>` | 標本点 `points` と値 `values` に対する次数 `degree` の最小二乗多項式係数を算出 |
 | `Polynomial.fit_weighted` | `i64 -> ref Tensor.View<'a> -> ref Tensor.View<'a> -> ref Tensor.View<'a> -> Result<['a], Polynomial.Error>` | 重み `weights` 付きで $\sum_i (w_i (y_i - p(x_i)))^2$ を最小化する係数を算出（`degree`・`weights`・`points`・`values` の順） |
 
-条件数の悪化を抑えるため、ファンデルモンド行列の各列をユークリッドノルムで正規化したうえで SVD 最小二乗ソルバーを適用します（NumPy の `polyfit` と同等のスケーリング前処理）。標本点数が係数個数（`degree + 1`）未満の劣決定系では最小ノルム解が返されます。
+条件数の悪化を抑えるため、ファンデルモンド行列の各列をユークリッドノルムで正規化したうえで SVD 最小二乗ソルバーを適用します（NumPy の `polyfit` と同等のスケーリング前処理）。標本点数が係数個数（`degree + 1`）未満の劣決定系では、列を正規化した方程式に対する最小ノルム解（係数に列ノルムを掛けたベクトルのノルムが最小の解）が返されます。
 
 ### 6. チェビシェフ・ルジャンドル直交多項式級数（4 関数）
 

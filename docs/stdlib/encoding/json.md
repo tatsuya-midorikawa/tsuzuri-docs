@@ -322,11 +322,12 @@ Decode<'a> {
 }
 ```
 
-### 解析・出力・直接変換・数値字句操作（15 関数）
+### 解析・出力・直接変換・数値字句操作（16 関数）
 
 | 関数 | シグネチャ | 説明 |
 | --- | --- | --- |
 | `Json.parse` | `ref utf8string -> Result<Json.Value, Json.Error>` | RFC 8259 JSON テキストを解析（最大 64 MiB・128 段） |
+| `Json.parse_within` | `own i64 -> ref utf8string -> Result<Json.Value, Json.Error>` | 指定バイト上限と入れ子 128 段以内で JSON テキストを解析（超過時は `TooLarge`） |
 | `Json.to_utf8` | `ref Json.Value -> utf8string` | 空白なしの決定論的 JSON テキストへシリアライズ |
 | `Json.to_utf8_pretty` | `own i64 -> ref Json.Value -> utf8string` | 1 段あたり `indent`（最大 10）空白で整形出力 |
 | `Json.numeral` | `ref utf8string -> Maybe<Json.Numeral>` | JSON 数値文法を満たす字句を検証・複製して `Numeral` を構築 |
@@ -374,7 +375,7 @@ Decode<'a> {
 | `Json.token_equals` | `ref utf8string -> ref [ubyte] -> ref Json.Lexeme -> bool` | 文字列トークンがエスケープ解除後に UTF-8 の期待値と等しいか判定（確保なし。入力の文字列リテラル全体でないトークンは偽） |
 | `Json.unescape_into` | `ref [ubyte] -> ref Json.Lexeme -> ref mut Vec<ubyte> -> Result<unit, Json.Error>` | 文字列トークンのエスケープを解いた UTF-8 を `Vec<ubyte>` に追記（容量が足りれば確保なし） |
 
-### `deriving` プロトコル補助関数（10 関数）
+### `deriving` プロトコル補助関数（12 関数）
 
 `deriving (Encode, Decode)` が生成するコードおよび手書きインスタンス（`fn rec` 指定）から利用される補助関数です。
 
@@ -387,11 +388,13 @@ Decode<'a> {
 | `Json.encode_tag` | `own string -> Result<Json.Value, Json.Error>` | ペイロードなし共用体ケース `"Case"` を構築 |
 | `Json.expect_object` | `ref Json.Value -> Result<unit, Json.Error>` | 値が `Json.Object` でなければ `ExpectedType "object"` を返す |
 | `Json.decode_field` | `Decode<'a> => ref Json.Value -> own string -> Result<'a, Json.Error>` | オブジェクトから指定キーを復号（未存在時は `null` 復号を試み失敗なら `MissingField`） |
+| `Json.decode_field_in` | `own i64u -> own i64u -> ref Json.Value -> own string -> Result<i64, Json.Error>` | `@packed` ビット幅範囲 `[-negative, positive]` 付きで整数フィールドを復号（範囲外は `NumberRange`） |
+| `Json.decode_field_in_wide` | `own i128u -> own i128u -> ref Json.Value -> own string -> Result<i128, Json.Error>` | `@packed` 128 ビット幅範囲 `[-negative, positive]` 付きで整数フィールドを復号（範囲外は `NumberRange`） |
 | `Json.keep_error` | `own Maybe<Json.Error> -> own Result<'a, Json.Error> -> Maybe<Json.Error>` | 最初のエラーを保持しつつ `Result` を破棄 |
 | `Json.case_index` | `ref Json.Value -> ref [string] -> ref [bool] -> Result<i64, Json.Error>` | 共用体ケース名配列とペイロード有無配列から該当ケース番号を特定 |
 | `Json.decode_payload` | `Decode<'a> => ref Json.Value -> Result<'a, Json.Error>` | 単一メンバーオブジェクトのペイロード値を復号 |
 
-### ストリーミング`deriving` プロトコル補助関数（27 関数）
+### ストリーミング`deriving` プロトコル補助関数（29 関数）
 
 `deriving (Encode, Decode)`（および `@derive [ToJson, FromJson]` 相当の自動生成コード）が生成する `encode_into` / `decode_from` 実装から呼び出されるコンパイラプロトコル補助関数です。アプリケーションコードでは直接呼び出さず、`Json.encode_into`・`Json.encode_utf8`・`Json.decode_bytes`・`Json.decode_utf8` を使用します。
 
@@ -409,6 +412,8 @@ Decode<'a> {
 | `Json.find_key_in_table` | `ref utf8string -> ref [ubyte] -> ref Json.DecodeObjectState -> i64` | パック済み `<len>:<bytes>...` UTF-8 キー表から現在のキーのフィールド番号を検索 |
 | `Json.find_key_utf16` | `ref [string] -> ref [ubyte] -> ref Json.DecodeObjectState -> i64` | UTF-16 キー配列から現在のキーのフィールド番号を検索 |
 | `Json.decode_slot` | `Decode<'a> => own i64 -> ref [ubyte] -> ref mut Json.SliceReader -> ref mut Maybe<'a> -> ref mut Json.DecodeObjectState -> unit` | 指定フィールド番号のスロットへ値を復号し重複キー検査と宣言順エラー記録を行う |
+| `Json.decode_slot_in` | `own i64 -> own i64u -> own i64u -> ref [ubyte] -> ref mut Json.SliceReader -> ref mut Maybe<i64> -> ref mut Json.DecodeObjectState -> unit` | `@packed` ビット幅範囲 `[-negative, positive]` 付きで整数スロットへ復号（範囲外は `NumberRange`） |
+| `Json.decode_slot_in_wide` | `own i64 -> own i128u -> own i128u -> ref [ubyte] -> ref mut Json.SliceReader -> ref mut Maybe<i128> -> ref mut Json.DecodeObjectState -> unit` | `@packed` 128 ビット幅範囲 `[-negative, positive]` 付きで整数スロットへ復号（範囲外は `NumberRange`） |
 | `Json.skip_unknown_field` | `ref [ubyte] -> ref mut Json.SliceReader -> ref mut Json.DecodeObjectState -> unit` | 未知フィールドの値をスキップしつつ未知キー同士の重複を検出 |
 | `Json.finish_slot` | `Decode<'a> => own i64 -> ref utf8string -> ref mut Maybe<'a> -> ref mut Json.DecodeObjectState -> unit` | 未出現フィールドに対し `null` 復号を試み失敗時に `MissingField` を記録 |
 | `Json.finish_slot_utf16` | `Decode<'a> => own i64 -> ref string -> ref mut Maybe<'a> -> ref mut Json.DecodeObjectState -> unit` | 孤立サロゲートを含む `@json` フィールド名向けの `finish_slot` |

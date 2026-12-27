@@ -105,7 +105,7 @@ Tsuzuri で使用可能な全 23 属性と、同じく `@` で始まる関連記
 
 ### @checked（オーバーフロー検査付き算術）
 
-式または対応する文（`let`、`use`、コンピュテーション式の `let!` / `do!` / `return` / `yield`）の直前に置き、その式が直接評価する組み込み整数演算（`+`、`-`、`*`、`**`、単項 `-`）のオーバーフローを `OverflowException` に変えます。
+式または対応する文（`let`、`use`、コンピュテーション式の `let!` / `do!` / `return` / `yield`）の直前に置き、その式が直接評価する組み込み整数演算（`+`、`-`、`*`、`**`、単項 `-`）、固定小数点演算（`+`、`-`、`*`、`/`、単項 `-`）、`Fixed.floor`・`Fixed.ceil`・`Fixed.round`・`Fixed.round_even`・`Fixed.mul_trunc`・`Fixed.div_trunc` の全引数直接呼び出し（`|>` パイプを含む）、および有理数演算のオーバーフローを `OverflowException` に変えます。
 
 ```tsuzuri run=overflow
 def add_i8 :: i8 -> i8 -> string = \a b ->

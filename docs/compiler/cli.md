@@ -213,7 +213,7 @@ tsuzuri check demo --target x86_64-pc-windows-msvc
 
 `--report parallel` を指定すると、型検査通過後に標準出力へデータ並列化の静的解析レポートを出力します（`--json` 併用時はスキーマ `tz-report-parallel/1` の JSON Lines）。レポートには次の 2 種類の項目が含まれます。
 
-- **`suggestion`（並列化の提案）**: `Array.map`・`Array.mapr`・`Array.fold_monoid`・整数配列の `Array.sum` の直接呼び出しのうち、コールバックが純粋で、要素・結果がスレッド間移動可能（`Send`）であり、かつ静的に要素数 4,096 未満と判明していない箇所に対し、結果を変えずに置き換えられる `Parallel.map`・`Parallel.map_ref`・`Parallel.fold`・`Parallel.sum` を提示します（自動書き換えは行いません）。
+- **`suggestion`（並列化の提案）**: `Array.map`・`Array.mapr`・`Array.fold_monoid`・整数配列の `Array.sum` の直接呼び出しのうち、コールバックが純粋で、要素・結果がスレッド間移動可能（`Send`）であり、かつ静的に要素数 4,096 未満と判明していない箇所に対し、結果を変えずに置き換えられる `Parallel.map`・`Parallel.map_ref`・`Parallel.fold`・`Parallel.sum` を提示します（自動書き換えは行いません）。なお、`Array.fold_monoid` の `combine` が途中計算でトラップしうる場合（有理数の `Monoids.Sum` / `Product` やオーバーフロー検査付きインスタンス等）は、結合順の相違により片方のみトラップしうるため理由に `unless combine traps` を付記して報告します。
 - **`site`（既存呼び出しの純粋性判定）**: 既存の `Parallel.*` 呼び出しごとに、コールバックや `Monoid` 演算が純粋と証明できるか（`parallel_safe: true` / `false` とその理由）を報告します。
 
 ### `tsuzuri [build]`
@@ -245,7 +245,7 @@ macOS では `--emit app` を指定することで、実行ファイル本体・
 
 ### 整数オーバーフローの実行時報告（`--overflow-report`）
 
-Tsuzuri の通常の整数演算（`+`・`-`・`*`・`**`・単項 `-`）は型のビット幅でモジュロ折り返し（ラップアラウンド）するのが言語仕様です。`build` や `run` に `--overflow-report` を付けた場合（および `tsuzuri test` の既定動作）では、コンパイラの範囲証明でオーバーフローしないと証明できなかったルートパッケージ内の整数演算に計装を挿入し、折り返しが発生した最初の時点で最大 100 箇所まで `warning: integer overflow wrapped at ./Main.tz:1:45 (i32u add)` を報告します。計算結果や終了コードは計装なしの場合と完全に同一です（`@checked` 内や `Int.wrapping_*` 等の明示関数は報告対象外です）。WebAssembly 出力では標準エラー出力の代わりに `tsuzuri_overflow_count`・`tsuzuri_overflow_hit` のエクスポートと `<output>.overflow.json` テーブルを生成します（[WebAssembly 出力](./webassembly.md) を参照）。
+Tsuzuri の通常の整数演算（`+`・`-`・`*`・`**`・単項 `-`）、固定小数点演算（`+`・`-`・`*`・`/`・単項 `-`）、および `Fixed.floor`・`Fixed.ceil`・`Fixed.round`・`Fixed.round_even`・`Fixed.mul_trunc`・`Fixed.div_trunc` は型のビット幅でモジュロ折り返し（ラップアラウンド）するのが言語仕様です。`build` や `run` に `--overflow-report` を付けた場合（および `tsuzuri test` の既定動作）では、コンパイラの範囲証明でオーバーフローしないと証明できなかったルートパッケージ内の対象演算に計装を挿入し、折り返しが発生した最初の時点で最大 100 箇所まで `warning: integer overflow wrapped at ./Main.tz:1:45 (i32u add)` を報告します。計算結果や終了コードは計装なしの場合と完全に同一です（`@checked` 内や `Int.wrapping_*` 等の明示関数は報告対象外です）。WebAssembly 出力では標準エラー出力の代わりに `tsuzuri_overflow_count`・`tsuzuri_overflow_hit` のエクスポートと `<output>.overflow.json` テーブルを生成します（[WebAssembly 出力](./webassembly.md) を参照）。
 
 ## テスト・ベンチマーク・コントラクト証明
 

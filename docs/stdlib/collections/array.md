@@ -361,7 +361,7 @@ $"updated={items} folded={folded}"
 
 ## ソート・集計・浮動小数点と乱数の仕様
 
-- **安定ソートと NaN の順序**: `Array.sort`・`rsort`・`sort_by`・`rsort_by`・`sort_with`・`sort_mut`・`sort_by_mut`・`sort_with_mut` はすべて安定ソート（同値要素の入力順を保持）です。`sort_by` / `rsort_by` / `sort_by_mut` はすべてのキー型で自己非等値キー（NaN）を末尾へ集めます。`sort` / `rsort` / `sort_with` / `sort_with_mut` は要素型が `f32`・`f64` の場合に NaN を末尾へ配置します（`sort_mut` は追加メモリ確保なしの SymMerge であり NaN の特別処理しません）。
+- **安定ソートと NaN の順序**: `Array.sort`・`rsort`・`sort_by`・`rsort_by`・`sort_with`・`sort_mut`・`sort_by_mut`・`sort_with_mut` はすべて安定ソート（同値要素の入力順を保持）です。`sort_by` / `rsort_by` / `sort_by_mut` はすべてのキー型で自己非等値キー（NaN および NaN を含むタプル・レコード）を末尾へ集めます。`sort` / `rsort` / `sort_with` / `sort_with_mut` は要素型が `f32`・`f64` の場合に NaN を末尾へ配置します（`sort_mut` は追加メモリ確保なしの SymMerge であり NaN の特別処理しません）。`Array.bsearch` で NaN（および自己非等値キー）を探索した場合は `None` を返します。
 - **ハッシュ系集計での NaN**: `distinct`・`distinct_by`・`except`・`count_by`・`group_by` は NaN でトラップせず、同一ハッシュ値を持つ1つの代表キーとしてグループ化します。
 - **整数集計と SIMD ディスパッチ**: 整数型の `Array.sum` / `sum_by` は言語の `+` 演算子と同じくオーバーフロー時に2の補数でラップアラウンドします（トラップしません）。ネイティブの実行ファイル・オブジェクト出力では、8種類の整数型（`i8`〜`i64`、`i8u`〜`i64u`）に対する `Array.sum`・`Array.min`・`Array.max` が実行時 CPU 機能（SSE4.2 / AVX2 等）に応じた SIMD カーネルを自動選択し、スカラー版と完全に同一の結果を返します。
 - **高精度浮動小数点演算**: コンパイラは `Array.sum` に fast-math 再結合を適用しません。丸め誤差を抑えたい場面向けに、ペアワイズ加算 `Array.sum_pairwise`、Kahan-Babuška-Neumaier 補償加算 `Array.sum_kahan`、通常丸め内積 `Array.dot`、融合積和内積 `Array.dot_fma` が提供されています。

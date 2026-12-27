@@ -154,7 +154,7 @@ $"int_same={int_same} monoid_val={folded.value} f64_differs={f64_differs}"
 
 | 関数 | 逐次 API との一致保証 | 条件・注意点 |
 | --- | --- | --- |
-| `Parallel.fold` | `Array.fold_monoid` とビット単位で完全一致 | `Monoid` の結合律・単位元則および純粋性が成立すること（浮動小数点を含む型は `E1039` で禁止） |
+| `Parallel.fold` | `Array.fold_monoid` とビット単位で完全一致 | `Monoid` の結合律・単位元則・純粋性が成立し、かつ `combine` が全域（途中の値でトラップしない）であること（浮動小数点を含む型は `E1039` で禁止。`r64` / `r128` の `Monoids.Sum` / `Product` 等のように途中計算でトラップしうる `combine` では、結合順の違いにより片方のみトラップする場合がある） |
 | `Parallel.sum`（整数） | `Array.sum` と完全一致 | 2 の補数整数加算は結合律を満たすためチャンク境界に不変 |
 | `Parallel.sum`（浮動小数点） | 実行ごとに決定的だが `Array.sum` とは異なりうる | IEEE 754 加算は非結合的（`fast-math` は不使用。高精度総和は `Math` / `Array.sum_pairwise` 等を参照） |
 | `Parallel.reduce` | 実行ごとに決定的 | `zero` が単位元かつ `combine` が結合的なら `fold` と同一、非結合的ならチャンク木に依存 |
