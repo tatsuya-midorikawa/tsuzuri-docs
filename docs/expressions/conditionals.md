@@ -88,6 +88,8 @@ total
 
 `else` 節を省略した `if cond then expr` は、内部的には `if cond then expr else ()` と同じ意味を持ちます。したがって、`then` 側の式 `expr` も必ず `unit` 型を返さなければなりません。`if flag then 42` のように非 `unit` の式で `else` を省くと、`i32` と `unit` の型不一致エラー `E1003` になります。
 
+また、`let`・`let mut`・`let!`・`use`・`where` の束縛で同じ行に `if` で始まる式に `else` 節がない場合、次の行の `else`・`elif` が束縛先頭と同じ列以上（波括弧ブロック内では列を問わない）にあれば、その `if` の `else`・`elif` として解釈されます。その `if` にすでに `else` があり、後ろにさらに `else` が続く場合は、従来どおり `let ... else` の `else` として解釈されます。
+
 ## 条件式と分岐結果の型一致規則
 
 ### 条件式は bool 型のみ

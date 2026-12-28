@@ -41,16 +41,16 @@
 
 ### `Char` の ASCII 判定・変換（標準ライブラリ公開関数: 全 6 関数）
 
-すべて `pure def` として定義されており、純粋関数型 `pure (char -> bool)` が要求される文脈にもそのまま渡せます。
+すべて `const def` として定義されており、コンパイル時定数式および純粋関数型 `pure (char -> bool)` が要求される文脈にもそのまま渡せます。
 
 | 関数 | シグネチャ | 説明 |
 | --- | --- | --- |
-| `Char.is_digit` | `pure char -> bool` | `'0'`〜`'9'` のとき `true` |
-| `Char.is_lower` | `pure char -> bool` | `'a'`〜`'z'` のとき `true` |
-| `Char.is_upper` | `pure char -> bool` | `'A'`〜`'Z'` のとき `true` |
-| `Char.is_alpha` | `pure char -> bool` | `'a'`〜`'z'` または `'A'`〜`'Z'` のとき `true` |
-| `Char.upper` | `pure char -> char` | `'a'`〜`'z'` を `'A'`〜`'Z'` に変換し、他はそのまま返す |
-| `Char.lower` | `pure char -> char` | `'A'`〜`'Z'` を `'a'`〜`'z'` に変換し、他はそのまま返す |
+| `Char.is_digit` | `const char -> bool` | `'0'`〜`'9'` のとき `true` |
+| `Char.is_lower` | `const char -> bool` | `'a'`〜`'z'` のとき `true` |
+| `Char.is_upper` | `const char -> bool` | `'A'`〜`'Z'` のとき `true` |
+| `Char.is_alpha` | `const char -> bool` | `'a'`〜`'z'` または `'A'`〜`'Z'` のとき `true` |
+| `Char.upper` | `const char -> char` | `'a'`〜`'z'` を `'A'`〜`'Z'` に変換し、他はそのまま返す |
+| `Char.lower` | `const char -> char` | `'A'`〜`'Z'` を `'a'`〜`'z'` に変換し、他はそのまま返す |
 
 ```tsuzuri run=code%3D65%20back%3DA%20surrogate%3D55296%20digit%3Dtrue%20alpha%3Dtrue%20upper%3DG%20kana%3D%E3%81%82
 let code = Char.to_u16 'A'

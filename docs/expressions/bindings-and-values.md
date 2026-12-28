@@ -80,7 +80,7 @@ let パターン [: 型] = 式 else 発散式
 
 - **発散要件（`E1003`）**: `発散式` のすべての実行経路は、包含関数からの早期 `return`、包含ループの `break` / `continue`、`unreachable ()`（`|>` パイプライン呼び出しを含む）、制約なし多相ボトム戻り値関数の呼び出し、または全経路が発散する `if` / `match` / 無限 `while true` で終わらなければなりません。通常の値へフォールスルー可能な式（`let Maybe.Some x = m else 0` など）は `E1003` で拒否されます。
 - **構文制約（`E0002`）と到達不能警告（`W1003`）**: `let mut`・`let rec`・`use`・`let!`・`where` およびモジュールトップレベルには `else` を付与できません（`E0002`）。また、パターンが網羅的（例: `let (a, b) = pair else return 0`）である場合は `else` 節が到達不能となるため警告 `W1003` が報告されます。
-- **2 アーム `match` との完全等価性**: 評価順序・所有権ムーブ・共有借用ビュー・`ref mut` 共用体の可変ペイロード束縛・`const def` 定数評価・未束縛部分および先行ローカル変数の LIFO 逆順 `Drop` 解放順序は、後続文全体を `<rest>` とした `match <expr> with | <pattern> -> <rest> | _ -> <diverging_expr>` と完全に同一です。
+- **2 アーム `match` との完全等価性**: 評価順序・所有権ムーブ・共有借用ビュー・`ref mut` 共用体の可変ペイロード束縛・`const def` 定数評価・未束縛部分および先行ローカル変数の LIFO 逆順 `Drop` 解放順序は、後続文全体を `<rest>` とした `match <expr> with | <pattern> -> <rest> | _ -> <diverging_expr>` と完全に同一です（ただし、`<expr>` 内の `ref <rvalue>` 一時スロット（`OWN-034`）は `match` と異なり `let` の初期化式の終端で解放されるため、その借用を `<rest>` へ持ち越すと `E1013` になります）。
 
 ```tsuzuri run=150%3Abad-port
 def parse_endpoint :: Maybe<i64> -> Result<i64, string> -> Result<i64, string> = \port_opt weight_res ->
