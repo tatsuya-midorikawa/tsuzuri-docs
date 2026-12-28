@@ -1,6 +1,6 @@
 # Int
 
-`Int` は、`i8` から `i128` までの符号付き・符号なし固定幅整数型に対して、検査付き算術・飽和算術・明示的折り返し算術・ビット計測と操作・最大公約数・床除算・拡大乗算を提供する組み込みモジュールです。暗黙のビット幅拡張は一切行わず、入力と同じ整数幅・符号を厳格に保ちます。
+`Int` は、`i8` から `i128` までの符号付き・符号なし固定幅整数型に対して、検査付き算術・飽和算術・明示的折り返し算術・ビット計測と操作・最大公約数・床除算・拡大乗算・符号なし多倍長演算（キャリー付き加算・ボロー付き減算・全幅乗算）を提供する組み込みモジュールです。暗黙のビット幅拡張は一切行わず、入力と同じ整数幅・符号を厳格に保ちます。
 
 任意精度整数が必要な場合は[`BigInt`](bigint.md)、整数型の種類やリテラル接尾辞については[プリミティブ型](../../types/primitive-types.md)および[リテラル](../../syntax/literals.md)を参照してください。
 
@@ -29,7 +29,7 @@ $"clamp={clamped} sat={sat} wrap={wrap as i64} chk={chk}"
 
 通常の二項演算子 `+`・`-`・`*` は折り返し動作ですが、`tsuzuri test` や `--overflow-report` 有効時には意図せぬ折り返しとして検出・報告されます。ハッシュ計算や乱数生成のように折り返し自体が仕様である箇所には `Int.wrapping_*` を用いることで、意図を明示しつつ `--overflow-report` の警告対象から除外できます。一方、スコープ内で例外として捕捉したい場合は `@checked (x + y)` を使用します（[エラー処理と例外](../../expressions/error-handling.md)参照）。
 
-## 組み込み関数一覧（全 37 関数）
+## 組み込み関数一覧（全 40 関数）
 
 ### 選択・絶対値・数論・床除算（13 関数）
 
@@ -93,7 +93,7 @@ let pow2 = Int.is_power_of_two 16i32u
 $"ones={ones} lz={lz} rot={rot as i64} swap={swap} pow2={pow2}"
 ```
 
-### 検査付き・飽和・折り返し算術と累乗・拡大乗算（16 関数）
+### 検査付き・飽和・折り返し算術と累乗・多倍長演算（19 関数）
 
 | 関数 | シグネチャ | 失敗・境界動作 |
 | --- | --- | --- |
@@ -113,14 +113,22 @@ $"ones={ones} lz={lz} rot={rot as i64} swap={swap} pow2={pow2}"
 | `Int.wrapping_neg` | `SignedInteger<'a> => 'a -> 'a` | 2 の補数で同幅に折り返す（符号なし型の否定は `Int.wrapping_sub 0 x`） |
 | `Int.wrapping_pow` | `Integer<'a> => 'a -> i64 -> 'a` | 指数 `0` は `1`、溢れは折り返し、負の指数はトラップ |
 | `Int.widening_mul` | `Integer<'a> => 'a -> 'a -> 'w` | 同符号で 2 倍のビット幅 `'w`（`i8`→`i16`, ..., `i64`→`i128`）の正確な積を返す（`i128` / `i128u` は `E1005`） |
+| `Int.carrying_add` | `UnsignedInteger<'a> => 'a -> 'a -> bool -> ('a * bool)` | `a + b + carry` の下位ビット結果と出力キャリーの組を返す（符号付き整数は `E1005`） |
+| `Int.borrowing_sub` | `UnsignedInteger<'a> => 'a -> 'a -> bool -> ('a * bool)` | `a - b - borrow` の下位ビット結果と出力ボローの組を返す（符号付き整数は `E1005`） |
+| `Int.mul_wide` | `UnsignedInteger<'a> => 'a -> 'a -> ('a * 'a)` | `a * b` の全幅積を `(lo, hi)`（下位ワード、上位ワード）で返す（`i128u` の 256-bit 積を含む全幅に対応、符号付き整数は `E1005`） |
 
-```tsuzuri run=wide%3D1000000000000%20cpow%3Dnone%20wpow%3D87
+`Int.carrying_add`・`Int.borrowing_sub`・`Int.mul_wide` は多倍長算術・暗号・固定小数点演算のホットループ向けプリミティブであり、`ubyte` から `i128u` までの全符号なし整数幅で `@no_alloc`・`@no_copy`・`@no_trap`・`@terminates`・`pure`・`const def`・`--backend fast`・WebAssembly に対応します（`Int.widening_mul` が 128-bit 整数で `E1005` になるのに対し、`Int.mul_wide` は `i128u` の 256-bit 積も `(i128u * i128u)` として直接計算できます）。
+
+```tsuzuri run=wide%3D1000000000000%20cpow%3Dnone%20wpow%3D87%20carry%3D0%3Atrue%20borrow%3D255%3Atrue%20mw%3D1%3A254
 let wide = Int.widening_mul 1000000i32 1000000i32
 let cpow = match Int.checked_pow 10i16 5 with
     | Some _ -> "some"
     | None -> "none"
 let wpow = Int.wrapping_pow 7i8 3
-$"wide={wide} cpow={cpow} wpow={wpow as i64}"
+let (csum, cout) = Int.carrying_add 255ubyte 1ubyte false
+let (bdiff, bout) = Int.borrowing_sub 0ubyte 1ubyte false
+let (lo, hi) = Int.mul_wide 255ubyte 255ubyte
+$"wide={wide} cpow={cpow} wpow={wpow as i64} carry={csum as i64}:{cout} borrow={bdiff as i64}:{bout} mw={lo as i64}:{hi as i64}"
 ```
 
 ## 文字列との解析・変換と型キャスト

@@ -549,14 +549,14 @@ $"updated={items} folded={folded}"
 
 | 関数 | シグネチャ | 説明 |
 | --- | --- | --- |
-| `Array.sort` | `Ord<'a> => ref ['a] -> ['a]` | `Ord` 昇順の安定ソート結果を新しい配列で返す |
-| `Array.rsort` | `Ord<'a> => ref ['a] -> ['a]` | `Ord` 降順の安定ソート結果を新しい配列で返す |
+| `Array.sort` | `Ord<'a> => ref ['a] -> ['a]` | `Ord` 昇順の安定ソート結果を新しい配列で返す（所有配列の最終使用時は入力バッファを再利用） |
+| `Array.rsort` | `Ord<'a> => ref ['a] -> ['a]` | `Ord` 降順の安定ソート結果を新しい配列で返す（所有配列の最終使用時は入力バッファを再利用） |
 | `Array.sort_by` | `(Copy<'a>, Ord<'key>) => own ('a -> 'key) -> ref ['a] -> ['a]` | キー昇順の安定ソート（キー計算は要素ごとに1回） |
 | `Array.rsort_by` | `(Copy<'a>, Ord<'key>) => own ('a -> 'key) -> ref ['a] -> ['a]` | キー降順の安定ソート |
-| `Array.sort_with` | `Copy<'a> => own ('a -> 'a -> i64) -> ref ['a] -> ['a]` | 比較関数による安定ソート |
+| `Array.sort_with` | `Copy<'a> => own ('a -> 'a -> i64) -> ref ['a] -> ['a]` | 比較関数による安定ソート（所有配列の最終使用時は入力バッファを再利用） |
 | `Array.sort_mut` | `Ord<'a> => ref mut ['a..] -> unit` | 排他スライスを作業メモリ確保なしでインプレース安定ソートする |
 | `Array.sort_by_mut` | `(Copy<'a>, Ord<'key>) => own ('a -> 'key) -> ref mut ['a..] -> unit` | キー昇順で排他スライスをインプレース安定ソートする |
-| `Array.sort_with_mut` | `Copy<'a> => own ('a -> 'a -> i64) -> ref mut ['a..] -> unit` | 比較関数で排他スライスをインプレース安定ソートする |
+| `Array.sort_with_mut` | `Copy<'a> => own ('a -> 'a -> i64) -> ref mut ['a..] -> unit` | 比較関数で排他スライスをインプレース安定ソートする（16 要素以下は追加確保なし、17 要素以上で単一作業バッファを確保） |
 | `Array.insert_at` | `Copy<'a> => own i64 -> own 'a -> ref ['a] -> ['a]` | 指定位置の手前に1要素を挿入した新配列を返す |
 | `Array.insert_many_at` | `Copy<'a> => own i64 -> ref ['a] -> ref ['a] -> ['a]` | 指定位置の手前に複数要素を挿入した新配列を返す |
 | `Array.remove_at` | `Copy<'a> => own i64 -> ref ['a] -> ['a]` | 指定位置の1要素を除いた新配列を返す |

@@ -182,7 +182,7 @@ $"cap={cap} ensured={ensured} popped={popped} trunc={trunc} cleared={Vec.len (re
 
 ### 安定ソートと二分探索
 
-- **安定ソート**: .NET の `List<T>.Sort`（不安定）とは異なり、`Vec.sort`・`sort_range`・`sort_with`・`sort_range_with`・`sort_withr`・`sort_range_withr` はすべて同値要素の相対順序を保つ**安定ソート**です。`sort` と `sort_range` は NaN（および NaN を含むタプルやレコード）を最小値として先頭に配置し、追加の作業メモリを確保しません（SymMerge）。
+- **安定ソート**: .NET の `List<T>.Sort`（不安定）とは異なり、`Vec.sort`・`sort_range`・`sort_with`・`sort_range_with`・`sort_withr`・`sort_range_withr` はすべて同値要素の相対順序を保つ**安定ソート**です。`sort`・`sort_range`・`sort_withr`・`sort_range_withr` は追加の作業メモリを確保せず（SymMerge）、`sort_with`・`sort_range_with` は要素バッファを直接整列し 17 要素以上でのみ単一の作業バッファを確保します（16 要素以下は追加確保なし）。`sort` と `sort_range` は NaN（および NaN を含むタプルやレコード）を最小値として先頭に配置します。
 - **二分探索**: 昇順整列済みの `Vec` に対して `Vec.bsearch`・`Vec.bsearchr` を呼ぶと、一致位置のインデックス（NaN を含む値の探索時は先頭の NaN 範囲内のインデックス、不在の場合は挿入すべきインデックス `idx` のビット補数 `-1 - idx`）が返ります。
 
 ```tsuzuri run=found%3D3%20missing%3D-3%20inserted%3D%5B1%2C%203%2C%204%2C%205%2C%207%2C%209%5D

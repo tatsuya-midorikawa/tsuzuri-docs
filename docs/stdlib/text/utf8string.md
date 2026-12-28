@@ -11,6 +11,7 @@
 - 空文字列 `u8""` を区切り・パターンとした `split` と `replace` は、バイト単位ではなく Unicode スカラー境界ごとに分割・挿入を行います。
 - `from_bytes` は不正な UTF-8 シーケンスを検出すると入力バッファを解放して `None` を返すため、構築済みの `utf8string` が不正なバイト列を保持することはありません。
 - `as_bytes` は文字列のバイト列を複製せずに共有スライス `ref [ubyte]` として貸し、逆方向の `try_borrow`・`validate`・`decode_step` は検証済みの `[ubyte]` を 16 バイトのスライスディスクリプタ `ref utf8string` としてヒープ確保・コピーなしで借用返却します。
+- 64-bit ターゲット（全ネイティブホストおよび `wasm64`）では、長さ `0`〜`15` バイトの所有 `utf8string` は 16 バイトのディスクリプタ内にインライン SSO（Small String Optimization）として格納されるため、ヒープ確保および解放が発生しません（`wasm32` はヒープ表現を維持します）。共有参照 `ref utf8string` は常に非タグ付き 16 バイトディスクリプタ `{ ptr, i64 }` として渡されるため、既存の借用・スライス操作のコストは増えません。
 - `valid_up_to` と `validate`（`Utf8String.Error { valid_up_to, error_len }`）は先頭からの最長整形式境界とチャンク末尾の途中切断（`None`）か確定不正列（`Some (1..=3)`）かを特定し、`from_slice_lossy` および 4 バイト値型ストリーミングデコーダ（`StreamDecoder`・`decode_step`・`push_lossy`・`finish_lossy`）は Unicode 標準 §3.9 D93b に従って不正部分を `U+FFFD` へ置換します。
 - 整形式 UTF-8 が型レベルで保証された `utf8string` から `string` への変換（`String.from_utf8`・`str` 等）は、構造の再検証を省略する高速単一パスデコーダで動作します。
 - 複製関数は `Utf8String.clone` です（`string` の `strdup` とは異なりモジュール修飾が付きます）。
