@@ -95,7 +95,7 @@ test "out-of-bounds access traps with kind 3" =
 | `9` | `string length overflow` | 文字列連結や繰り返しによる最大長超過 |
 | `10` | `numeric runtime trap` | 数値ランタイム補助関数での定義域・変換トラップ |
 | `11` | `wasm runtime trap` | WebAssembly 専用トラップ（`Domain.run` 非対応ターゲットのため出現しない） |
-| `12` | `invalid Unicode encoding` | 不正な符号列のデコード失敗 |
+| `12` | `invalid Unicode encoding` | 不正な符号列のデコードか、孤立サロゲートを含む文字列の UTF-8 への変換の失敗 |
 | `13` | `debug output failed` | デバッグ出力失敗（純粋本体では発生しない） |
 | `14` | `stack overflow` | スタック枯渇（隔離不能のためプロセスが終了し `Failure` としては返らない） |
 | `15` | `unhandled OverflowException: ...` | `try ... with` の外で発生した `@checked` 算術オーバーフロー |

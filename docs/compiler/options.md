@@ -206,7 +206,7 @@ tsuzuri build app -o app --profile-use target/prof --bolt-use app.fdata
 - **`counting`**: 確保回数・解放回数・現在バイト数・ピークバイト数を記録し、標準モジュール `Alloc` や C ABI の `tsuzuri_alloc_stats` から参照できるようにします（`test` では `Alloc` を使うテストで自動有効化されます）。
 - **`small`**: ネイティブ 64-bit ターゲット（`build` 専用）では、512 バイト以下の小規模確保を 16 バイトステップ・32 区分のスレッドローカルサイズクラスから高速に割り当て、それを超えるブロックのみ `malloc` に委譲します。`-O1`〜`-O3` の非クロージャ確保経路では、スレッドローカルキャッシュのフリーリスト先頭を直接参照する高速パス（`@tz.alloc.fast`）をインライン展開し、キャッシュ枯渇時・512 バイト超過時のみ `cold noinline` の低速パスへ分岐します。これにより、コンパイル時定数サイズのサイズクラス計算は定数オフセット参照へ畳み込まれ、同一関数内の連続確保では TLS アドレス解決（`@llvm.threadlocal.address`）が 1 回へ共通部分式除去（CSE）されます。一方、クロージャ環境・ホスト ABI 経路・`-O0`・`-Os`・`-Oz` では未使用確保除去とコードサイズ抑制のため非インラインの `@tz.alloc` を維持し、`tzroutine` のスレッド移動が起きうるプログラムでは自動で非インライン化されます（詳細は [メモリレイアウトとアロケータ](../ownership/memory-layout.md) を参照）。
 
-`--freestanding` は C 標準ライブラリを必要としない組み込み・カーネル・ホスト統合向けのネイティブ `object`・`llvm`・`header` 出力モードです。`--allocator host` の併用が必須であり、標準入出力・OS API・`Net`・tzroutine・`Parallel`・`Debug` に到達するコードは `E2000` で拒否されます。生成コードが参照する C の関数は、freestanding な C 環境が提供する `memcpy`・`memmove`・`memset`・`memcmp`（Linux では、LLVM が結果を 0 との等否だけに使う `memcmp` を同じ意味の `bcmp` に置き換えることがあります）だけです。
+`--freestanding` は C 標準ライブラリを必要としない組み込み・カーネル・ホスト統合向けのネイティブ `object`・`llvm`・`header` 出力モードです。`--allocator host` の併用が必須であり、標準入出力・OS API・`Net`・tzroutine・`Parallel`・`Debug` に到達するコードは `E2000` で拒否されます。生成コードが参照する外部関数は、freestanding な C 環境が提供する `memcpy`・`memmove`・`memset`・`memcmp`（Linux では LLVM が結果を 0 との等否だけに使う `memcmp` を同義の `bcmp` に、Apple ターゲットではゼロ埋めを `bzero` / x86-64 の `__bzero` に置き換えることがあります。また Windows でトラップを持つコードは `RaiseFailFastException` を参照します）だけです。
 
 ## 環境変数リファレンス
 

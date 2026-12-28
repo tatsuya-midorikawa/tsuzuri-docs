@@ -259,7 +259,7 @@ def main :: unit -> i32 = \() ->
 | ディスク容量不足や I/O 障害など上記以外の失敗 | `Other` |
 
 - **Windows ネイティブ**: Win32 API（UTF-16）で動作し、`/` と `\` の両方を区切りとして受け付けます。UTF-16 で 248 コード単位以上のパスは自動的に絶対パス化と `\\?\` プレフィックス付与が行われるため、`MAX_PATH` を超える深い階層も扱えます。`Os.Error.code` には Win32 エラーコードが入ります。
-- **WebAssembly / WASI**: 既定の `wasm32` ターゲット（ホストインポートなし）では `File` の関数に到達するビルドが `E2000` で拒否されます（`tsuzuri check` では報告されません）。`--wasm-host wasi` を指定すると WASI preview1 の preopen ディレクトリを基準に動作します（[WebAssembly](../../compiler/webassembly.md)）。
+- **WebAssembly / WASI**: 既定の `wasm32` ターゲット（ホストインポートなし）では `File` の関数に到達するビルドが `E2000` で拒否されます（`tsuzuri check` では報告されません）。`--wasm-host wasi` を指定すると WASI preview1 の preopen ディレクトリを基準に動作します（[WebAssembly](../../compiler/webassembly.md)）。なお WASI の `File.stat` / `File.lstat` が返す `modified_ns` は WASI の符号なし 64 ビット時刻を符号付き 64 ビット整数として解釈するため、1970 年より前の時刻は負値として表され、2262 年以降の時刻とは区別できません。
 
 ## 引数の順序
 

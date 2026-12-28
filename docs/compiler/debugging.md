@@ -49,7 +49,7 @@ lldb -o "command script import .../share/lldb/tsuzuri_lldb.py" app
 - **再ビルド**: 無変更の再ビルドは、キャッシュ済みの実行ファイルが参照するオブジェクトがすべてリンク時のファイルのままである場合に限りキャッシュから復元し、そうでなければ欠けた unit だけをコンパイルしてリンクし直します。
 - **対象**: `build` の macOS 向け `--emit exe` と、`tsuzuri test --index N -g -o PATH` のランナーです。`-g` なし、`--emit app`・`shared`・`object`、macOS 以外のターゲット、`run` などほかのコマンドへの指定は `E2000` になります。ランナーは `-O0`（既定の `--backend llvm`）でだけ分割し、`-O1` 以上のランナーは `PATH.dwarf` を生成します。
 - **VS Code 拡張機能**: macOS の **Tsuzuri: Debug Project**（F5）は、使用するコンパイラーの `tsuzuri --help` に `--debug-map` があれば自動的に付けてビルドし、`.dwarf` が生成されたときだけ `target symbols add` を実行します。`--debug-map` を持たない古いコンパイラーでは従来どおり `.dwarf` を使用します。Testing ビューの **Debug** も、コンパイラーがテストのランナーで `--debug-map` を受け付ければ（`tsuzuri --help` の `--debug-map` の行に `test` がある）同じように付けてビルドします。
-- **列を指定した breakpoint**: codegen unit に分割したビルドでも、入口の C の `main` 関数は Tsuzuri の `main` と同じコンパイル単位に入ります。本体を `def main` と同じ行に書いた `main` や 1 行で書いたテストの行に列を指定した breakpoint（VS Code のインライン breakpoint、LLDB の `breakpoint set -l N -u M`）は、分割しないビルドと同じく本体で停止します。
+- **列を指定した breakpoint**: codegen unit に分割したビルドでも、入口の C の `main` 関数は Tsuzuri の `main` と同じコンパイル単位に入ります。本体を `def main` と同じ行に書いた `main` や 1 行で書いたテストの行に列を指定した breakpoint（VS Code のインライン breakpoint、LLDB の `breakpoint set -l N -u M`）は、分割しないビルドと同じく本体で停止します。なお、65,536 列目以降の位置は DWARF の列番号上限（65,535）を超えるため列番号 `0`（不明な列）として記録され、その位置には列指定の breakpoint を設定できずデバッガーには行番号のみ表示されます。
 - **`tsuzuri run -g`**: `run` は `--debug-map` を受け付けませんが、macOS の `-O0`（既定の `--backend llvm`）では同じ形式で自動的にビルドし、ビルド中に `dsymutil` を実行しません。プログラムがトラップしてバックトレースを解決するときにだけ、一時ディレクトリの実行ファイルから `.dwarf` を生成して `llvm-symbolizer` に渡すため、出力は `.dwarf` を生成するビルドと同一です（[トラップのバックトレースとクラッシュレポート](#トラップのバックトレースとクラッシュレポート)）。
 
 ## LLDB フォーマッターによる値の表示

@@ -165,7 +165,7 @@ match outcome with
 同一ホスト上のプロセス間通信（IPC）向けに、ファイルシステムパスで識別されるストリーム型の Unix ドメインソケット（`Net.UnixStream` および `Net.UnixListener`）が Linux・macOS・Windows 10（1803 以降の Winsock `AF_UNIX`）の全 5 ネイティブホストで提供されています。
 
 - **パス検証とエラー分類**: 空パス、NUL バイトを含むパス（Linux 固有の抽象名前空間ソケットの先頭 NUL を含む）、および OS の `sun_path` 有効終端長（macOS は `103` UTF-8 バイト、Linux・Windows は `107` UTF-8 バイト）を超えるパスはシステムコール前に `InvalidInput`（`code == 0`）となります。存在しないパスへの接続は全ホスト共通で `NotFound`、既存ファイルまたはソケットがあるパスへの `bind_unix` / `bind_unix_with` は `AlreadyExists`（`Net.AddressInUse`）となります。
-- **ソケットファイルの削除**: `close_unix_listener`（および `with_unix_listener`）はディスクリプタのみを閉じ、ディスク上のソケットファイルは削除しません。再バインド前や終了時には必要に応じて [`File.rm`](./file.md) で削除します。
+- **ソケットファイルの削除**: ネイティブ環境では `close_unix_listener`（および `with_unix_listener`）はディスクリプタのみを閉じ、ディスク上のソケットファイルは削除しません（再バインド前や終了時には必要に応じて [`File.rm`](./file.md) で削除します）。一方、`wasm32`（Node.js、`--wasm-feature net`）では Node.js の仕様上、`close_unix_listener` および `with_unix_listener` がそのパスのファイル（他プロセスが同パスへ作成したファイルを含む）を削除します。
 
 ```tsuzuri
 let! outcome = Net.with_unix_listener "service.sock" (\listener ->

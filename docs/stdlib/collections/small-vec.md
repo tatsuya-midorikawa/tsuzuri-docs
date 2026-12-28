@@ -154,8 +154,8 @@ $"eq={eq} hash_eq={hash_eq} iter_sum={iter_sum} cleared={SmallVec.is_empty (ref 
 | --- | --- | --- |
 | `SmallVec.empty` | $O(k)$ | - |
 | `SmallVec.with_fill` | $O(k)$ | - |
-| `SmallVec.of_slice` | $O(n)$ | - |
-| `SmallVec.of_array` | $O(n)$ | - |
+| `SmallVec.of_slice` | $O(n + k)$ | - |
+| `SmallVec.of_array` | $O(n + k)$ | - |
 | `SmallVec.len` | $O(1)$ | - |
 | `SmallVec.cap` | $O(1)$ | - |
 | `SmallVec.inline_cap` | $O(1)$ | - |
@@ -165,7 +165,7 @@ $"eq={eq} hash_eq={hash_eq} iter_sum={iter_sum} cleared={SmallVec.is_empty (ref 
 | `SmallVec.get` | $O(1)$ | - |
 | `SmallVec.at` | $O(1)$ | - |
 | `SmallVec.iter` | $O(1)$ | - |
-| `SmallVec.clone` | $O(n)$ | - |
+| `SmallVec.clone` | $O(n + k)$ | - |
 | `SmallVec.to_array` | $O(n)$ | - |
 | `SmallVec.push_mut` | 償却 $O(1)$、最悪 $O(n)$ | `SmallVec.push` |
 | `SmallVec.push` | 償却 $O(1)$、最悪 $O(n)$ | `SmallVec.push_mut` |
@@ -176,6 +176,8 @@ $"eq={eq} hash_eq={hash_eq} iter_sum={iter_sum} cleared={SmallVec.is_empty (ref 
 | `SmallVec.set` | $O(1)$ | `SmallVec.set_mut` |
 | `SmallVec.clear_mut` | $O(1)$ | `SmallVec.clear` |
 | `SmallVec.clear` | $O(1)$ | `SmallVec.clear_mut` |
+
+なお、大きいインライン容量 `N` に対するループ内の末尾取り出しでは、`let (rest, item) = SmallVec.pop v; v = rest` がタプル返却のため `SmallVec` 全体を複製する点に注意し、インプレース更新する `SmallVec.pop_mut` の使用を推奨します。
 
 ## 所有権・借用・トラップと制約
 

@@ -49,7 +49,7 @@ def main :: unit -> i32 = \() ->
 
 ## OS エラー番号と `ErrorKind` の対応
 
-ランタイムはシステムコールの `EINTR` を内部で自動的に再試行するため、現在の標準ライブラリ操作から `Interrupted` が返ることはありません。ただし網羅的な `match` では `Os.Interrupted`（またはワイルドカード `_`）の分岐が必要です。
+ランタイムはシステムコールの `EINTR` を内部で自動的に再試行するため、OS からの `EINTR` が直接 `Interrupted` として返ることはありません。`Os.ErrorKind.Interrupted` は、[`Context`](../sync/context.md) を受け取る [`Net`](./net.md) の `*_ctx` 関数がキャンセルされた場合にのみ返されます。
 
 ### POSIX / WASI（`errno`）
 
