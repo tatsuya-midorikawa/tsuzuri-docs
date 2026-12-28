@@ -103,7 +103,7 @@ ok_solve && ok_det
 | `Linalg.trace` | `Numeric<'a> => i64 -> i64 -> i64 -> ref Tensor.View<'a> -> Result<Tensor<'a>, Error>` | $O(\min(m, n))$ | `offset`, `axis1`, `axis2` で指定した 2 軸の対角和 |
 | `Linalg.tensordot` | `Numeric<'a> => ([i64] * [i64]) -> ref Tensor.View<'a> -> ref Tensor.View<'a> -> Result<Tensor<'a>, Error>` | 縮約寸法積に比例 | 指定した軸リスト対 `(axes_a, axes_b)` に沿う一般テンソル縮約 |
 | `Linalg.tensordot_complex` | `(Float<'a>, Neg<'a>) => ([i64] * [i64]) -> ref Tensor.View<Complex<'a>> -> ref Tensor.View<Complex<'a>> -> Result<Tensor<Complex<'a>>, Error>` | 縮約寸法積に比例 | 複素テンソルに対する軸指定縮約 |
-| `Linalg.einsum_path` | `ref string -> ref [[i64]] -> Result<[(i64 * i64)], Error>` | オペランド数に対して貪欲探索 | アインシュタイン縮約記法 `subscripts` と各オペランド形状列から中間テンソルの要素数を基準にした貪欲探索によりペアワイズ縮約順序を算出（`...` はオペランドごとの軸数に合わせて右寄せでブロードキャスト） |
+| `Linalg.einsum_path` | `ref string -> ref [[i64]] -> Result<[(i64 * i64)], Error>` | オペランド数 3〜6 は最小乗算回数木を探索、それ以外は貪欲探索 | アインシュタイン縮約記法 `subscripts` と各オペランド形状列からペアワイズ縮約順序を算出（3〜6 オペランドでは各段の乗算回数合計が最小の縮約木を選択し、同コスト時は決定論的に選択。`...` はオペランドごとの軸数に合わせて右寄せでブロードキャスト） |
 | `Linalg.einsum` | `Numeric<'a> => ref string -> ref [Tensor.View<'a>] -> Result<Tensor<'a>, Error>` | 縮約経路に依存 | アインシュタイン縮約記法（例: `"ij,jk->ik"`、`"ii->i"`、`"bij,bjk->bik"`、`"...i,...i->..."`、暗黙出力形式 `"ij,jk"`）の評価。`...` はオペランドごとに右寄せで必要な個数だけバッチ軸として展開 |
 | `Linalg.einsum_complex` | `(Float<'a>, Neg<'a>) => ref string -> ref [Tensor.View<Complex<'a>>] -> Result<Tensor<Complex<'a>>, Error>` | 縮約経路に依存 | 複素テンソル列に対するアインシュタイン縮約評価（`...` はオペランドごとの軸数に合わせて右寄せ展開） |
 

@@ -33,12 +33,13 @@ test "折り返し加算の交換法則" =
 
 ### 反例発見とシュリンク出力
 
-たとえば `Gen.for_all (Gen.i64()) (\x -> x < 100)` が失敗すると、`tsuzuri test` は失敗理由の下に次の 3 行を表示します。
+たとえば `Gen.for_all (Gen.i64()) (\x -> x < 100)` が失敗すると、`tsuzuri test` はまず失敗箇所と縮小前の入力（先頭 2 行）を標準エラー出力へ書き出してから縮小を実行し、縮小後の反例と縮小回数を続けて（計 4 行）表示します（縮小の途中で性質関数がトラップまたはタイムアウトしても先頭 2 行は保持されます）。
 
 ```text
 not ok 1 - Main below 100
   failure: trapped or terminated by signal
   property failed at case 1 of 100 (seed 11400714819323198485)
+  failing value: 9223372036854775807
   counterexample: 100
   shrunk 59 times from 9223372036854775807
 ```

@@ -197,7 +197,7 @@ match made with
 | `Fft.fwd_parallel` / `Fft.inv_parallel` | `ref Tensor.View<Complex<'a>> -> Result<Tensor<Complex<'a>>, Fft.Error>` | 最終軸に沿った 1 次元スライス群を CPU コア間で並列に順変換・逆変換 |
 | `Fft.fwd2_parallel` / `Fft.inv2_parallel` | `ref Tensor.View<Complex<'a>> -> Result<Tensor<Complex<'a>>, Fft.Error>` | 末尾 2 軸の行方向・列方向スライス群をそれぞれ並列に順変換・逆変換 |
 
-内部では [`Parallel.for_each_chunk_with`](../sync/parallel.md) を用いて 1 チャンクあたり 16,384 要素以上の粒度でバッチ軸を分割します。各 1 次元スライスの演算自体は逐次版と完全に同一であるため、得られる結果は `fwd` / `fwd2` とビット単位で一致します（シングルスレッドの WebAssembly 環境では自動的に逐次実行へフォールバックします。バッチ軸を持たない単一 1 次元配列自体の内部並列分割は行いません）。
+内部では [`Parallel.for_each_chunk_with`](../sync/parallel.md) を用いて 1 チャンクあたり 16,384 要素以上の粒度でバッチ軸を分割します。各 1 次元スライスの演算自体は逐次版と完全に同一であるため、得られる結果およびエラーの値は `fwd` / `fwd2` と完全に一致します（シングルスレッドの WebAssembly 環境では自動的に逐次実行へフォールバックします。バッチ軸を持たない単一 1 次元配列自体の内部並列分割は行いません）。
 
 ```tsuzuri run=true
 let x = Tensor.init [3, 4] (\i -> Complex.of (i as f64) 0.0)

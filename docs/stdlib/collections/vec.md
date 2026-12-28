@@ -44,7 +44,7 @@ $"pushed={Vec.to_array buf} piped={Vec.to_array piped}"
 | 拡張パターン | 対象関数 | 新しい容量 |
 | --- | --- | --- |
 | 倍増ステップ | `push` / `push_mut` / `push_owned`, `add`, `insert`, `add_range_seq`, `insert_range_seq`, `of_seq`, `reserve` / `reserve_mut` | `4` から要求数以上に達するまで倍増 |
-| 一括要求反映 | `add_range`, `extend_slice`, `extend_from_within`, `append`, `insert_range`, `grow` / `grow_mut` | `max(現在容量 * 2 (空なら 4), 必要総要素数)` |
+| 一括要求反映 | `add_range`, `extend_slice`, `extend_from_within`, `extend_within`, `push_n`, `resize`, `append`, `insert_range`, `grow` / `grow_mut` | `max(現在容量 * 2 (空なら 4), 必要総要素数)` |
 | 厳密一致 | `with_cap`, `set_cap`, `of_array`, `of_list`, `clone`, `get_range`, `slice`, `convert_all` | 指定容量または要素数ちょうど |
 
 `Vec.shrink` は、現在の要素数が容量の 90% 未満である場合にのみバッファを要素数ちょうどへ縮小します。

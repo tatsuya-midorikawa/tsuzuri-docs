@@ -362,7 +362,7 @@ Decode<'a> {
 | `Json.write_bool` | `own bool -> own Json.Writer -> Result<Json.Writer, Json.Error>` | `true` または `false` を出力 |
 | `Json.write_number` | `ref Json.Numeral -> own Json.Writer -> Result<Json.Writer, Json.Error>` | `Numeral` の数値字句を出力 |
 | `Json.write_text` | `ref string -> own Json.Writer -> Result<Json.Writer, Json.Error>` | エスケープ済み JSON 文字列を出力 |
-| `Json.put_raw` | `ref Json.Value -> own Json.Writer -> Result<Json.Writer, Json.Error>` | `Json.Value` 全体を現在位置へ出力 |
+| `Json.put_raw` | `ref Json.Value -> own Json.Writer -> Result<Json.Writer, Json.Error>` | `Json.Value` 全体を現在位置へ出力（現在の入れ子深さとの合計が 128 階層を超える場合は `TooDeep`） |
 | `Json.finish` | `own Json.Writer -> Result<utf8string, Json.Error>` | 最上位の値が 1 つ完結していれば JSON テキストを取り出す |
 
 ### バイト列のプル型パーサ `Json.SliceReader`（5 関数）
