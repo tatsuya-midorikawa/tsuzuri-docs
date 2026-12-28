@@ -7,7 +7,7 @@
 ## 要点
 
 - パターンは常に `string` で記述し、`Regex.compile` によって一度だけ `Result<Regex, Regex.Error>` へコンパイルします。構文エラー・未対応構文・資源上限超過はいずれもトラップせず `Result.Error` を返します。
-- 優先順位は RE2 / Rust `regex` と同じ **leftmost-first**（最左・選択順優先）であり、1 回の探索時間は $O(\text{命令数} \times \text{入力スカラー数})$ です。
+- 優先順位は RE2 / Rust `regex` と同じ **leftmost-first**（最左・選択順優先）であり、1 回の探索時間は $O(\text{命令数} \times \text{入力スカラー数})$ です（なお、`find_all*`・`find_*_iter`・`replace_all`・`split` のような反復検索では、各位置で長い先読みののちに失敗するパターンと不一致サフィックスの組み合わせで最悪 $O(n^2)$ になり得ます）。
 - 返却される一致区間 `(start, end)` は半開区間 `[start, end)` であり、`string` では UTF-16 コード単位、`utf8string` および `[ubyte]`（`*_bytes`）ではバイト単位です。
 - `*_bytes` 系関数は `ref [ubyte]` を UTF-8 検証コピーなしで直接ゼロコピー検索し、不正な UTF-8 バイトが含まれていてもトラップや無限ループを起こしません。また `find_all*_into` 系関数は呼び出し元の `ref mut Vec<(i64 * i64)>` バッファを再利用して一致区間を追記します。
 - `find_iter`・`find_utf8_iter`・`find_bytes_iter` は組み込みプロトコル `Iterator<Self, (i64 * i64)>` を実装するスタック値イテレータ（`Regex.Matches { r }` / `Regex.ByteMatches { r }`）を返し、出力配列や毎要素のヒープクロージャをアロケーションせずに `for (start, end) in ...` や [`Iter`](../collections/iter.md) アダプタで一致区間を順次走査できます。

@@ -101,6 +101,8 @@ test "out-of-bounds access traps with kind 3" =
 | `15` | `unhandled OverflowException: ...` | `try ... with` の外で発生した `@checked` 算術オーバーフロー |
 | `16` | `contract requires failed` | 呼び出し先関数の事前条件 `@requires` 違反 |
 | `17` | `contract ensures failed` | 呼び出し先関数の事後条件 `@ensures` 違反 |
+| `18` | `null extern handle` | `extern` 関数から null ハンドルを受け取った（`Domain.run` 本体では `E1038` のため出現しない） |
+| `19` | `rational overflow` | 有理数型（`r64` / `r128`）の分母ゼロまたは分子・分母の整数幅オーバーフロー |
 
 ## 静的検査規則（`E1038`）
 

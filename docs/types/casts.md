@@ -147,7 +147,7 @@ scores |> Array.map (\x -> int x) |> Array.sum
 | `char` ↔ `i16u` | `Char.to_u16` / `Char.of_u16` | `char -> i16u` / `i16u -> char`（全 65,536 値で全単射・可逆） |
 | `utf8char` → `i32u` | `Utf8Char.to_u32` | `utf8char -> i32u`（常に成功） |
 | `i32u` → `utf8char` | `Utf8Char.of_u32` | `i32u -> Maybe<utf8char>`（サロゲート `0xD800..=0xDFFF` や `> 0x10FFFF` は `None`） |
-| `i64` ↔ `BigInt` | `BigInt.from_i64` / `BigInt.to_i64` | `i64 -> BigInt` / `ref BigInt -> Maybe<i64>`（`i64` 範囲外は `None`） |
+| `i64` ↔ `BigInt` | `BigInt.of_i64` / `BigInt.to_i64` | `i64 -> BigInt` / `ref BigInt -> Maybe<i64>`（`i64` 範囲外は `None`） |
 | 任意の表示可能型 → `string` | `str` / `Display.display` / `$"..."` | `Display<'a> => 'a -> string`（浮動小数点は最短往復表記） |
 | `ref string` → 数値・`bool` | `Parse.parse` | `Parse<'a> => ref string -> Maybe<'a>`（不正形式・範囲外は `None`） |
 | `bool` ↔ 整数 | `if b then 1 else 0` / `n != 0` | 条件分岐と比較式で明示 |

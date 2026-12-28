@@ -34,7 +34,7 @@ Tsuzuri の標準ライブラリとコンパイラ組み込み関数は、モジ
 
 `append`、`zip`、`union`、`Matrix.mul`、`Monoid.combine` のように同格の対象を2つ受け取る関数では、F# と同じ自然な左右順（`left` が先、`right` が後）を維持します。
 
-一方、片方の対象を読み取って他方の対象へ書き込む関数では、**書き換えられる側（出力先）を最後の引数**に置きます。
+一方、片方の対象を読み取って他方の対象へ書き込む関数では、**書き換えられる側（出力先）を最後の引数**に置きます（`Vec.append source target` も `target` の末尾へ `source` の要素を追記する形であるため `dst |> Vec.append src` の順序をとります）。
 
 ```text
 MatrixView.copy_from source target

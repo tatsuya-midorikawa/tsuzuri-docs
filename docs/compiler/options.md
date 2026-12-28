@@ -32,7 +32,7 @@
 | `-O0`, `-O1`, `-O2`, `-O3` | `build` / `run` / `script` / `bench` は `-O3`、`test` / `repl` は `-O0` | LLVM 最適化レベル。数値の丸め・NaN・符号付きゼロ・折り返し・トラップの意味を完全に保持 |
 | `-Os`, `-Oz` | 未指定時は `-O3` | `build`・`run` 専用。コードサイズを優先する LLVM 最適化（型付き AST 簡約を省き、IR 関数定義へ `optsize`／`minsize` 属性を付与。`-Oz` はより強くサイズを縮小） |
 | `--cpu generic\|native` | `generic` | `build`・`run`・`repl`・`script` のネイティブコード生成における CPU 命令セット選択。`native` はビルド機の ISA（AVX2 / AVX512-FP16 / SVE 等）を使用する（クロスコンパイル時は使用不可） |
-| `--backend llvm\|fast` | `-O0` の適格ビルドは自動 `fast`（ほかは `llvm`） | `build`・`run`・`test` のコード生成器。`fast` は `-O0` の LLVM IR を Clang を介さずコンパイラ内蔵バックエンド（ネイティブ全 5 ホストは Cranelift、`wasm32` は直接命令出力）で機械語へ変換（コンパイラビルド時に Cargo の `--features fast-backend` が必要。未指定の `-O0` ビルドでは対応構成で自動選択され、非対応構成は透過的に `llvm` へフォールバック。`--profile-*`・`--emit-relocs`・`--bolt-use` 等は `llvm` 専用） |
+| `--backend llvm\|fast` | `-O0` の適格な `build`・`run` は自動 `fast`（`test` やその他は `llvm`） | `build`・`run`・`test` のコード生成器。`fast` は `-O0` の LLVM IR を Clang を介さずコンパイラ内蔵バックエンド（ネイティブ全 5 ホストは Cranelift、`wasm32` は直接命令出力）で機械語へ変換（既定ビルドで有効。未指定の `-O0` `build`・`run` では対応構成で自動選択され、非対応構成は透過的に `llvm` へフォールバック。`test` は既定で `llvm` であり、`--backend fast` を明示すれば使用可。`--profile-*`・`--emit-relocs`・`--bolt-use` 等は `llvm` 専用） |
 | `--debug-map` | オフ | `build` の macOS の `-g` 付き `--emit exe` と、`test --index N -g -o PATH` のランナー専用。ビルドを codegen unit に分割し、DWARF をビルドキャッシュの unit のオブジェクト（`units/`）に残して、`dsymutil` の実行と `<output>.dwarf` の生成を省略（全 unit のオブジェクトをキャッシュに保持できないビルドは `.dwarf` を生成。[デバッグ](./debugging.md#macos-の-debug-map-ビルド--debug-map)） |
 | `--strip` | オフ | `build` のネイティブ `--emit exe` 専用。リンク時にローカルシンボルを除去（`-g` とは併用不可、Windows リンクでは無変更） |
 | `--wasm-opt` | オフ | `build --target wasm32 --emit wasm` 専用。リンク後の `.wasm` に Binaryen の `wasm-opt -Oz` を適用（`-g`・`threads`・`wasm64` とは併用不可） |

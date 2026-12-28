@@ -203,8 +203,8 @@ $"diff={Tensor.to_array diff} lin={Tensor.to_array lin} z_ok={z_ok}"
 | 関数 | シグネチャ | 説明 |
 | --- | --- | --- |
 | `Tensor.arange_i64` | `i64 -> i64 -> i64 -> Tensor<i64>` | `start` から `stop` 手前まで `step` 刻みの 1 次元 `i64` テンソル |
-| `Tensor.arange_f64` | `f64 -> f64 -> f64 -> Tensor<f64>` | `start` から `stop` 手前まで `step` 刻みの 1 次元 `f64` テンソル |
-| `Tensor.arange_f32` | `f32 -> f32 -> f32 -> Tensor<f32>` | `start` から `stop` 手前まで `step` 刻みの 1 次元 `f32` テンソル |
+| `Tensor.arange_f64` | `f64 -> f64 -> f64 -> Tensor<f64>` | `start` から `stop` 手前まで `step` 刻みの 1 次元 `f64` テンソル（浮動小数点丸め誤差により末尾要素が `stop` 近傍で変動し得るため、端点個数を厳密固定したい場合は `Tensor.linspace` / `linspace_open` を推奨） |
+| `Tensor.arange_f32` | `f32 -> f32 -> f32 -> Tensor<f32>` | `start` から `stop` 手前まで `step` 刻みの 1 次元 `f32` テンソル（浮動小数点丸めの注意点は `arange_f64` と同じ） |
 | `Tensor.linspace` | `(Float<'a>, ...) => 'a -> 'a -> i64 -> Tensor<'a>` | 閉区間 `[start, stop]` を等分する `count` 点の 1 次元テンソル |
 | `Tensor.linspace_open` | `(Float<'a>, ...) => 'a -> 'a -> i64 -> Tensor<'a>` | 半開区間 `[start, stop)` を等分する `count` 点の 1 次元テンソル |
 | `Tensor.logspace` | `(Elementary<'a>, ...) => 'a -> 'a -> i64 -> 'a -> Tensor<'a>` | `base ** linspace(start, stop, count)` の対数等間隔数列 |

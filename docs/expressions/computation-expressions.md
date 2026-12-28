@@ -98,8 +98,8 @@ $"{show (checked_total 12i32 3i32 6i32)} / {show (checked_total 1000000i32 5000i
 
 標準ライブラリの [`Seq`](../stdlib/collections/seq.md)（遅延シーケンス）および [`Gen`](../stdlib/testing/gen.md)（プロパティテスト用ランダム生成器）は `.tz` で実装された関数モジュールであり、標準では `.tc` ビルダーを持っていません（`Seq { ... }` や `Gen { ... }` と書くと `E1018` になります）。
 
-- `Seq` の構築には `Seq.init`・`Seq.unfold`・`Seq.of_array`・`Seq.map`・`Seq.filter` を使用します。
-- `Gen` の合成には `Gen.map`・`Gen.map2`・`Gen.bind`・`Gen.sized` を使用します。
+- `Seq` の構築には `Seq.unfold`・`Seq.defer`・`Seq.of_iter`・`Seq.map`・`Seq.filter` を使用します。
+- `Gen` の合成には `Gen.map`・`Gen.bind`・`Gen.pair`・`Gen.one_of` を使用します。
 - `yield` を用いたコレクション構築構文や独自の `Gen` 風 DSL が必要な場合は、次節のようにプロジェクト内で独自の `.tc` ビルダーを定義できます。
 
 > [!NOTE]

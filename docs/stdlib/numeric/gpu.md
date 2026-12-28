@@ -80,8 +80,8 @@ record Surface        // 不透明・非 Copy レコード（macOS の CAMetalLa
 | `Gpu.map_relaxed` | `Copy<'a> => ref Gpu.Device -> ('a -> 'b) -> Gpu.Buffer<'a> -> Gpu.Buffer<'b>` | デバイスエラーでトラップ | GPU 上で緩和浮動小数点規則を許可して各要素を変換（CPU 参照では厳密評価） |
 | `Gpu.map2` | `(Copy<'a>, Copy<'b>) => ref Gpu.Device -> ('a -> 'b -> 'c) -> ref Gpu.Buffer<'a> -> ref Gpu.Buffer<'b> -> Gpu.Buffer<'c>` | 非互換なバッファ長・上限超過・非対応カーネルでトラップ | 2 つのバッファを要素単位（または長さ 1 スカラーブロードキャスト）で厳密結合した新バッファを返す |
 | `Gpu.map2_relaxed` | `(Copy<'a>, Copy<'b>) => ref Gpu.Device -> ('a -> 'b -> 'c) -> ref Gpu.Buffer<'a> -> ref Gpu.Buffer<'b> -> Gpu.Buffer<'c>` | 非互換なバッファ長・デバイスエラーでトラップ | 緩和浮動小数点規則を許可した 2 入力結合 |
-| `Gpu.reduce` | `Copy<'a> => ref Gpu.Device -> 'a -> ('a -> 'a -> 'a) -> ref Gpu.Buffer<'a> -> 'a` | 上限超過・非対応カーネルでトラップ | 256 レーン完全二分木の多段縮約を行い `combine identity reduced` を返す（空バッファは `identity`） |
-| `Gpu.reduce_relaxed` | `Copy<'a> => ref Gpu.Device -> 'a -> ('a -> 'a -> 'a) -> ref Gpu.Buffer<'a> -> 'a` | デバイスエラーでトラップ | 緩和浮動小数点規則を許可した 256 レーン二分木縮約 |
+| `Gpu.reduce` | `Copy<'a> => ref Gpu.Device -> 'a -> ('a -> 'a -> 'a) -> ref Gpu.Buffer<'a> -> 'a` | 上限超過・非対応カーネルでトラップ | 256 レーン完全二分木の多段縮約を行い `combine identity reduced` を返す（空バッファは `identity`）。ストライド二分木で非隣接ペアを結合するため `combine` は結合律に加えて**可換律**も満たす必要がある |
+| `Gpu.reduce_relaxed` | `Copy<'a> => ref Gpu.Device -> 'a -> ('a -> 'a -> 'a) -> ref Gpu.Buffer<'a> -> 'a` | デバイスエラーでトラップ | 緩和浮動小数点規則を許可した 256 レーン二分木縮約（同じく `combine` は結合律・可換律を満たす必要がある） |
 | `Gpu.matmul` | `Numeric<'a> => ref Gpu.Device -> i64 -> i64 -> i64 -> ref Gpu.Buffer<'a> -> ref Gpu.Buffer<'a> -> Gpu.Buffer<'a>` | 寸法不一致・上限超過・非対応レーンでトラップ | 行優先 2 次元行列積 `[m, k] × [k, n] -> [m, n]`（64×64 レジスタブロックタイル、`NoContraction` と `p = 0 ..< k` 昇順加算、`k == 0` はゼロ行列、WebGPU 既定ワークグループ上限での最大寸法は `4,194,240`） |
 | `Gpu.matmul_relaxed` | `Numeric<'a> => ref Gpu.Device -> i64 -> i64 -> i64 -> ref Gpu.Buffer<'a> -> ref Gpu.Buffer<'a> -> Gpu.Buffer<'a>` | 寸法不一致・デバイスエラーでトラップ | 緩和浮動小数点規則を許可した 64×64 レジスタブロック共有メモリタイル行列積 |
 | `Gpu.from_array` | `Copy<'a> => ref Gpu.Device -> ref ['a] -> Gpu.Buffer<'a>` | なし | ホスト配列を複製して `Buffer<'a>` を作成 |

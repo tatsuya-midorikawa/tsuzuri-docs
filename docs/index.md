@@ -139,6 +139,8 @@
 - [Int](./stdlib/numeric/int.md) — 固定幅整数の検査付き算術・飽和算術・折り返し算術・ビットカウント・エンディアン変換
 - [Math](./stdlib/numeric/math.md) — IEEE 754 浮動小数点の初等超越関数、丸め、FMA、NaN / 無限大判定と数学定数
 - [BigInt](./stdlib/numeric/bigint.md) — 任意精度整数 `bigint` の四則演算・累乗・ビット操作・基数変換
+- [Fixed](./stdlib/numeric/fixed.md) — コンパイル時定数スケールを持つ 10 進固定小数点型 `fix64<S>`・`fix128<S>` の演算・丸め・スケール変換
+- [Rational](./stdlib/numeric/rational.md) — 既約分数表現の固定幅有理数型 `r64`・`r128` の生成・演算・丸め・連分数近似
 - [Complex](./stdlib/numeric/complex.md) — 複素数型 `Complex<'a>` の四則演算・極座標変換・複素初等関数
 - [Slice](./stdlib/numeric/slice.md) — 多次元ブラケット添字・範囲・末尾相対位置を表すスライスディスクリプタ
 - [Matrix](./stdlib/numeric/matrix.md) — 行優先連続バッファを持つ 2 次元行列 `Matrix<'a>` の生成・変換・決定的行列積
@@ -161,6 +163,7 @@
 - [FnPtr](./stdlib/memory/fnptr.md) — トップレベル関数を C ABI 関数ポインタ値 `FnPtr<'f>` として保持・受け渡しする型
 - [ExternAddr](./stdlib/memory/externaddr.md) — `extern view` へ渡す、0 でないことを確かめたホストのアドレス `ExternAddr`
 - [Anchor](./stdlib/memory/anchor.md) — C 静的コールバック内から Tsuzuri 側の状態へ世代検証付きでアクセスするトークン
+- [Com](./stdlib/memory/com.md) — Windows COM インターフェースの参照カウント管理・`QueryInterface` キャスト・型付き IID とオブジェクト生成
 
 ### 同期・チャネル・データ並列 (`docs/stdlib/sync/`)
 
