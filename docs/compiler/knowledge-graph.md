@@ -77,11 +77,11 @@ tsuzuri kg find 'ref [Line] -> i64' --limit 10
 | --- | --- |
 | `brief [ID \| --project \| --module M]` | L0（プロジェクト）・L1（モジュール）・L2（宣言）の英語要約カードを表示 |
 | `show ID` | 単一宣言の種別・可視性・位置・シグネチャ・引数モード・効果・計装箇所数・呼び出し元/先・関連テストを表示 |
-| `callers ID` / `callees ID` | `calls` エッジを幅優先探索（`--depth` は 1〜8、既定 `1`）し、呼び出し元または呼び出し先を列挙 |
+| `callers ID` / `callees ID` | `calls` エッジを幅優先探索（`--depth` は 1〜8、既定 `1`）し、呼び出し元または呼び出し先を列挙（標準ライブラリ関数の内部呼び出し先では探索を止め、テキスト注記および JSON の `"stopped_at_std"` で明示） |
 | `uses TYPE` | 指定した型を参照・実装・インスタンス化する宣言一覧を表示 |
 | `tests-for ID` | 指定した宣言に到達するテスト（`tested_by` エッジ）を列挙 |
 | `search TEXT [--std]` | 名前・ID・シグネチャ・ドキュメント先頭行に対する部分一致検索（`--std` で標準ライブラリも対象） |
-| `path FROM TO` | 2 つのシンボル間の最短エッジ列を探索（`--rel` でエッジ種別をカンマ区切り指定、既定は `calls`、深さ既定 `8`・最大 `16`） |
+| `path FROM TO` | 2 つのシンボル間の最短エッジ列を探索（`--rel` でエッジ種別をカンマ区切り指定、既定は `calls`、深さ既定 `8`・最大 `16`。標準ライブラリ内部を経由する探索は境界で停止し、注記および JSON の `"stopped_at_std"` を付与） |
 | `find TYPE` / `find --result T [--takes U]...` | 型シグネチャによる単一化検索（`exact`・`borrow`・`partial` の 3 段階で表示。`tsuzuri find --project .` と同一エンジン） |
 
 ### シンボル ID の短縮解決規則

@@ -313,7 +313,7 @@ tsuzuri fix app/
 tsuzuri fix app/ --applicability likely --json
 ```
 
-プロジェクト全体を解析し、指定した確度（既定は意味を変えない機械的修正 `certain` のみ。`--applicability likely` で推奨修正も含め、`--applicability maybe` は `--dry-run` 併用時のみプレビュー可能）の修正案を最大 5 ラウンドまで反復適用します。各ラウンド後にメモリ上で再検査し、エラーが増加する場合や無エラーのプロジェクトで警告が増加する場合は、どのファイルも書き換えずに `E2008`（`fix_verification_failed`）で安全に停止します。書き換え対象はルートパッケージ自身のソースファイルのみで、依存パッケージや `Tsuzuri.toml` は変更しません。
+プロジェクト全体を解析し、指定した確度（既定は意味を変えない機械的修正 `certain` のみ。`--applicability likely` で推奨修正も含め、`--applicability maybe` は `--dry-run` 併用時のみプレビュー可能）の修正案を最大 5 ラウンドまで反復適用します。各ラウンド後にメモリ上で再検査し、エラーが増加する場合や無エラーのプロジェクトで警告が増加する場合は、どのファイルも書き換えずに `E2008`（`fix_verification_failed`）で安全に停止します。適用しても同じ診断が解消しない修正案は適用せず、`reason` が `no_effect` の `skipped` として報告します。`E1042` の修正案は基底がプレース・`Tensor.View`／`MatrixView`・静的データとして借用可能な定数のときに `certain`、借用を持つユーザー定義レコード／共用体の一時値では `likely` として提示され、それ以外の一時値には提示されません。書き換え対象はルートパッケージ自身のソースファイルのみで、依存パッケージや `Tsuzuri.toml` は変更しません。
 
 ### `tsuzuri doc`
 
@@ -339,7 +339,7 @@ tsuzuri audit app/ --json --deny-warnings
 tsuzuri audit app/ --target x86_64-pc-windows-msvc
 ```
 
-標準出力には決定的な監査レポート（`--json` 指定時はスキーマ `tz-audit/1` の JSON Lines）を出力し、標準エラーには権限違反 `E1036` と未検証外部関数 `W1010` を出力します。権限違反がある場合、型エラーがある場合、または `--deny-warnings` 指定時に `W1010` がある場合は終了コード `1` となります。なお、権限検査はコンパイル時の静的解析であり、実行時の OS サンドボックスではありません（`ffi` を許可されたパッケージは任意の C 関数を呼び出せます）。
+標準出力には決定的な監査レポート（`--json` 指定時はスキーマ `tz-audit/1` の JSON Lines）を出力し、標準エラーには権限違反 `E1036` と未検証外部関数 `W1010` を出力します。特殊化されずに解析対象外となったユーザー定義のジェネリック関数・メソッドが 1 つ以上あるパッケージでは、テキスト出力に `not analysed: N generic function(s) without an instance`、JSON 出力の `package` 行末尾に `"not_analysed":N` が付加されます（検査結果や終了コードには影響しません）。権限違反がある場合、型エラーがある場合、または `--deny-warnings` 指定時に `W1010` がある場合は終了コード `1` となります。なお、権限検査はコンパイル時の静的解析であり、実行時の OS サンドボックスではありません（`ffi` を許可されたパッケージは任意の C 関数を呼び出せます）。
 
 `--target native|wasm32|wasm64|TRIPLE`（省略時はコンパイラを動かしているマシン）は、型検査するソースを `check` と同じに選びます。`[sources]` がほかのターゲットに割り当てたディレクトリのソースと、`@cfg` がターゲットから除いた宣言の `extern` は、構文から読み取って使われるものとして報告されます。それらの宣言は権限 `ffi` の使用の地点になり、`@trusted` がなければ使用がなくても `W1010` です。報告の行には、テキストでは `other target`、JSON では `"inactive":true` が付きます。ほかのターゲットのソースの構文エラーは終了コード `1` です（[`@trusted` と `tsuzuri audit` による監査](../modules/packages.md#trusted-と-tsuzuri-audit-による監査)）。入力には単一ファイルのパッケージ `.tzlib` も渡せます。
 
@@ -442,7 +442,7 @@ tsuzuri find --result bool --takes string --limit 10
 tsuzuri find --project . --module Cart 'ref [Line] -> i64'
 ```
 
-照合結果は一致度の高い順に `exact`（完全一致）、`borrow`（外側の `ref` / `ref mut` を除いて一致）、`partial`（引数の部分列が一致し残り引数数を `(+n)` で表示）の 3 段階で並びます。型変数 `'a` やワイルドカード `_`、匿名共用体 `(i64 | string)` もクエリに使用できます。
+照合結果は一致度の高い順に `exact`（完全一致）、`borrow`（外側の `ref` / `ref mut` を除いて一致）、`partial`（引数の部分列が一致し残り引数数を `(+n)` で表示）の 3 段階で並びます。型変数 `'a`、ワイルドカード `_`、匿名共用体 `(i64 | string)`、`dyn Trait`、高階型コンストラクタ（`F<'a>`）、および定数式による固定長配列長（`[T; N + 1]` 等）もクエリに使用できます。
 
 ### `tsuzuri explain`
 
@@ -539,7 +539,7 @@ Tsuzuri は再ビルドと静的検査を高速化するため、`TSUZURI_CACHE_
 
 | サブディレクトリ | 対象コマンド | 内容と上限 |
 | --- | --- | --- |
-| ルート直下（whole-build） | `build` / `run` / `script` / `repl` | ソース・コンパイラ・オプション・ツール版・関連環境変数・PGO プロファイルの SHA-256 をキーとする最終成果物キャッシュ（上限 2 GiB、未使用 30 日、1 エントリ最大 256 MiB、書き込みのあと最大 10 分に 1 回確かめる） |
+| ルート直下（whole-build） | `build` / `run` / `script` / `repl` | ソース・コンパイラ・オプション・ツール版・関連環境変数・`@link` 対象ライブラリ（`LIBRARY_PATH` / `LIB` / `TSUZURI_SYSROOT` およびリンカー既定探索先の内容とシンボリックリンク先を含む）・PGO プロファイルの SHA-256 をキーとする最終成果物キャッシュ（上限 2 GiB、未使用 30 日、1 エントリ最大 256 MiB、書き込みのあと最大 10 分に 1 回確かめる） |
 | `runtime/` | `build` / `run` / `script` | 数値・数学ランタイムおよび C ランタイム（tzroutine・OS・WASI・WASM スレッド等）のコンパイル済みオブジェクト（上限 2 GiB、未使用 30 日、書き込みのあと最大 10 分に 1 回確かめる。配布アーカイブの `share/runtime/` に一致する事前ビルド済みオブジェクトがあればそれを優先使用し、事前ビルド対象外の構成の単独実行ファイル／WASM モジュールでは到達した `numeric` 族の閉集合単位でコンパイル・キャッシュする） |
 | `bundle/` | 同梱ツールチェーン使用時 | 配布アーカイブ全体のフィンガープリント（`manifest.json` や `bin/`・`lib/`・`zig/` のメタデータ）に紐づくツールチェーン識別ハッシュのキャッシュ |
 | `units/` | `-O0` で `TSUZURI_CODEGEN_UNITS=auto\|split` 指定時、`--lto thin`、未指定の `-O2`/`-O3` 自動 ThinLTO（システムの Clang）、および macOS の `build -g --debug-map`・`test --index N -g -o PATH --debug-map`・`run -g -O0` | モジュール単位に分割した LLVM IR のオブジェクトキャッシュと `-flto=thin` の bitcode unit キャッシュ（変更されたモジュールのみ Clang を再実行。上限 2 GiB、未使用 30 日、書き込みのあと最大 10 分に 1 回確かめる）。`--debug-map` の実行ファイルとテストのランナー（と macOS の `run -g -O0` の実行ファイル）は、ここのオブジェクトを debug map で参照しデバッグ情報の格納先として使用 |

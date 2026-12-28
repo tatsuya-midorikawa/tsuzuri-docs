@@ -258,7 +258,7 @@ geometry-core = { path = "vendor/geometry-core-0.2.0.tzlib", capabilities = [] }
 - 依存のキーと `.tzlib` の中の `[package]` の `name` の一致、循環、名前空間の重複、`capabilities` の積、`trusted = true`、1 つの名前に 1 つの取得元の規則は、ディレクトリの path 依存と同じです。パスの途中の要素は実在のディレクトリでなければならず、`.tzlib` へのシンボリックリンクは `E1011`（`symlink_not_followed`）です。`.tzlib` で終わる名前のディレクトリは、パッケージのディレクトリとして読まれます。
 - `.tzlib` のマニフェストに書ける依存は、registry の版の要求、ほかの `.tzlib` を指す path 依存、`.tzlib` の URL 依存です。`.tzlib` を指す path は、その `.tzlib` のあるディレクトリからの相対パスです（`vendor/a.tzlib` の `b = { path = "b.tzlib" }` は `vendor/b.tzlib`）。ディレクトリを指す path 依存と git 依存は `E1011`（`dependency_kind_not_allowed`）、`[native]` は `E2000`（`native_link_setting_not_allowed`）で、診断はその `.tzlib` を指す依存の項目に出ます。`.tzlib` で終わらない path は、指す先があるかどうかを調べずに `E1011` になります。版の要求は、利用側のプロジェクトの `tsuzuri fetch` と `Tsuzuri.lock` で解決されます。
 - 検証を通ったファイルは、ビルドキャッシュの保存先の `packages/tzlib/<content_sha256 の 16 進>/` に展開されます。マニフェストとソースの内容は検証した `.tzlib` から読まれ、展開先はそのソースのパスになります。エディターの定義ジャンプと `-g` のデバッグ情報は、この実ファイルを指します。すでにある展開先は、内容のハッシュが一致すれば再利用され、一致しなければ `.tzlib` の内容で置き換えられます。
-- キャッシュの保存先がないとき（`TSUZURI_CACHE_DIR=""`）、保存先に書けないとき、`build`・`run`（`watch build` を含む）に `--no-cache` を付けたときは展開されず、メモリ上で読み込まれます。ビルドは成功し、生成される IR も同じです。このときソースのパスは `vendor/geometry-core-0.2.0.tzlib/Shapes/Area.tz` のように `.tzlib` のパスの下の名前になり、実ファイルはありません。
+- キャッシュの保存先がないとき（`TSUZURI_CACHE_DIR=""`）、保存先に書けないとき、`build`・`run`（`watch build` を含む）に `--no-cache` を付けたとき、および `tsuzuri mcp` を実行するときは展開されず、メモリ上で読み込まれます。ビルドは成功し、生成される IR も同じです。このときソースのパスは `vendor/geometry-core-0.2.0.tzlib/Shapes/Area.tz` のように `.tzlib` のパスの下の名前になり、実ファイルはありません。
 - 内容が同じ `.tzlib` は、置き場所やファイル名が違っても 1 つのパッケージです。展開されるかどうかで、プロジェクトが読み込めるかどうかは変わりません。ただし、その `.tzlib` の path 依存が、ファイルごとのディレクトリから違うパッケージ（同じファイルでも、内容が同じファイルでもないもの）を指すときは、1 つのパッケージにできないので `E1011`（`conflicting_dependency_source`）です。メッセージは 2 つのファイルと、その依存のキーを示します。path 依存はどちらのファイルについても依存の走査と同じ規則で解決されるので、シンボリックリンクを通る path は、2 つ目のファイルでも `E1011`（`symlink_not_followed`）です。
 - `.tzlib` を依存にしたプロジェクトの出力（`-o`）は、読み込みが読んだ `.tzlib` を置き換えられません（`E2003`）。内容が同じ `.tzlib` を複数の場所で名指ししたときは、そのどのファイルも、それぞれのファイルの path 依存の `.tzlib`（上の比較で読んだものを含む）も置き換えられません。`tsuzuri doc` の出力先のディレクトリが、入力または依存の `.tzlib` を含むときも `E2003`（`doc_output_contains_sources`）です。`tsuzuri kg build`・`tsuzuri kg clean` の知識グラフのディレクトリが依存の `.tzlib` を含むときは `E2009`（`kg_not_ours`）、`--emit app` が置き換える `.app` が依存の `.tzlib` を含むときは `E2003`（`output_overwrites_input`）です。
 - path 依存の `.tzlib` は `Tsuzuri.lock` に記録されず、コマンドのたびに読み込まれて検証されます。`tsuzuri watch` は `.tzlib` の内容を SHA-256 で監視して差し替えを検知します。
@@ -441,7 +441,7 @@ tsuzuri audit app --target wasm32
 | `process` | `Process.run` による外部プロセス起動 |
 | `random` | OS 乱数を使う `Random.bytes`・`Random.next_u64`・`Random.pcg64_from_os`、`HashMap.randomized`、`Array.random_*` 等（明示シードの `Random.pcg` / `Random.pcg64`・確率分布関数・`RandomTensor` は不要） |
 | `stdio` | `IO` の標準入出力、`Debug.print` / `Debug.trace`、および値を表示する `Main.tz` トップレベル式 |
-| `time` | `Time` モジュールの時刻取得・スリープ、`Bench` の計測 |
+| `time` | `Time` モジュールの時刻取得・スリープ、`MainThread.after` のタイマー予約、`Bench` の計測 |
 
 - **権限の積集合ルール**: ルートパッケージは `[capabilities] allow = [...]` に列挙した権限のみを使用できます。依存パッケージは、そこへ至る**すべての親パッケージの「親の有効権限 ∩ 依存指定の `capabilities`」の積集合**のみを使用できます（依存指定で `capabilities` を省略した場合は空配列 `[]`＝権限なしとして扱われます）。`.tzlib` の依存にも、ディレクトリの依存と同じ規則が適用されます。
 - **コンパイル時検査（`E1036`）**: 各パッケージ内の関数本体（未呼び出しの関数も含む。`test` / `bench` ブロックは除く）が許可されていない権限を要する API を参照すると、コード生成前に `E1036` で拒否されます。なお、これはコンパイル時の静的検査であり、実行時の OS サンドボックスではありません（特に `ffi` を許可したパッケージは任意の C 関数を呼び出せます）。
