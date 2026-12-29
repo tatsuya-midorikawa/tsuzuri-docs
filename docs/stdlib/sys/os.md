@@ -21,29 +21,29 @@ record Error { kind: ErrorKind, code: i32 }
 ```tsuzuri run=not%20found%20(os%20error%202)%0Ainvalid%20encoding%0A6%0Ainvalid%20encoding%0Ainvalid%20encoding%0A8%0Aa,b%0Aalready%20exists%20(os%20error%2017)
 def main :: unit -> i32 = \() ->
     let missing = Os.Error { kind: Os.NotFound, code: 2i32 }
-    do! IO.puts (Os.message missing)
+    IO.puts (Os.message missing)
     let local = Os.Error { kind: Os.InvalidEncoding, code: 0i32 }
-    do! IO.puts (Os.message local)
+    IO.puts (Os.message local)
     let encoded = Os.encode "注文"
-    do! IO.puts (match encoded with
+    IO.puts (match encoded with
         | Result.Ok text -> $"{(Utf8String.to_bytes text).length}"
         | Result.Error error -> Os.message error)
     let lone_surrogate = Os.encode "\uD800"
-    do! IO.puts (match lone_surrogate with
+    IO.puts (match lone_surrogate with
         | Result.Ok _ -> "unexpected"
         | Result.Error error -> Os.message error)
     let invalid_utf8 = [255ubyte]
-    do! IO.puts (match Os.decode invalid_utf8 with
+    IO.puts (match Os.decode invalid_utf8 with
         | Result.Ok _ -> "unexpected"
         | Result.Error error -> Os.message error)
     let packed = [8ubyte, 0ubyte, 0ubyte, 0ubyte, 0ubyte, 0ubyte, 0ubyte, 0ubyte]
-    do! IO.puts $"{Os.decode_i64 0 packed}"
+    IO.puts $"{Os.decode_i64 0 packed}"
     let raw_names = [97ubyte, 0ubyte, 98ubyte, 0ubyte]
-    do! IO.puts (match Os.split_names raw_names with
+    IO.puts (match Os.split_names raw_names with
         | Result.Ok items -> String.join "," items
         | Result.Error error -> Os.message error)
     let decoded_status = Os.error_of_status ((3i64 <<< 32) | 17i64)
-    do! IO.puts (Os.message decoded_status)
+    IO.puts (Os.message decoded_status)
     0
 ```
 
@@ -76,8 +76,9 @@ def main :: unit -> i32 = \() ->
 
 ## 文字コード変換とランタイム境界ヘルパー
 
-Tsuzuri 内の `string` は UTF-16 コード単位列であり、OS との境界では厳密な UTF-8（Windows カーネル境界では厳密な UTF-16）へ変換されます。
+Tsuzuri 内の `string` はコンパクト文字列（Latin-1 または UTF-16 コード単位列）であり、OS との境界では厳密な UTF-8（Windows カーネル境界では厳密な UTF-16 `WCHAR`）へ変換されます。
 
+- **スタック小バッファによるパス変換（ヒープ確保 0 回）**: [`File`](./file.md)・[`Dir`](./dir.md)・[`Env.var`](./env.md)・[`Process.run`](./process.md) はパスや環境変数名を共有借用で受け取り、C ランタイムのスタック小バッファへ直接変換します。POSIX および WASI では 512 バイトのスタックバッファ（UTF-8 換算で 511 バイト以下はヒープ確保 0 回）、Windows では UTF-8 を経由せず直接 `wchar_t[260]`（520 バイト）のスタックバッファへ変換します（UTF-16 で 247 コード単位以下はヒープ確保 0 回）。上限を超える長いパスでのみヒープへフォールバックし（Windows では `\\?\` 長大パス展開も実施）、孤立サロゲート（`InvalidEncoding`）は NUL 文字（`InvalidInput`）より先に検証されます。
 - **`Os.encode text`**: `string` が整形式（孤立サロゲートを含まない）であれば `Ok utf8string` を返し、孤立サロゲートを含めば `Error { kind: InvalidEncoding, code: 0 }` を返します。
 - **`Os.decode bytes`**: `[ubyte]` が妥当な UTF-8 であれば `Ok string` を返し、不正なバイト列であれば置換せずに `Error { kind: InvalidEncoding, code: 0 }` を返します。
 - **`Os.split_names bytes`**: 各要素が NUL（`0ubyte`）で終端されたバイト列（[`Dir.ls`](./dir.md) や [`Env.args`](./env.md) の内部形式）を `[string]` に分割します。1 要素でも不正な UTF-8 があれば全体が `InvalidEncoding` となります。
@@ -87,7 +88,7 @@ Tsuzuri 内の `string` は UTF-16 コード単位列であり、OS との境界
 ## WebAssembly とターゲット環境
 
 - **`Os` モジュール単体**: すべて純粋なメモリ上の処理であるため、既定の `wasm32` を含む全ターゲットで利用できます。
-- **OS 機能を呼ぶ他モジュール**: [`File`](./file.md)・[`Dir`](./dir.md)・[`Env`](./env.md)・[`Time`](./time.md)（`IO` 系）・[`Random.bytes`](./random.md)・[`Process`](./process.md) に到達するコードは、既定の `wasm32` では `E2000` で拒否され、`--wasm-host wasi` 指定時に WASI preview1 へコンパイルされます（[`Process.run`](./process.md) は WASI 実行時に `Other` エラー、[`Net`](./net.md) ソケットは `--wasm-feature jspi --wasm-feature net` で Node.js 向けに動作します）。
+- **OS 機能を呼ぶ他モジュール**: [`File`](./file.md)・[`Dir`](./dir.md)・[`Env`](./env.md)・[`Time`](./time.md)（`mono`・`unix`・`msleep`）・[`Random.bytes`](./random.md)・[`Process`](./process.md) に到達するコードは、既定の `wasm32` では `E2000` で拒否され、`--wasm-host wasi` 指定時に WASI preview1 へコンパイルされます（[`Process.run`](./process.md) は WASI 実行時に `Other` エラー、[`Net`](./net.md) ソケットは `--wasm-feature jspi --wasm-feature net` で Node.js 向けに動作します）。
 
 ## 引数の順序
 

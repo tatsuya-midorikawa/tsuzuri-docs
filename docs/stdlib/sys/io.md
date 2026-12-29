@@ -1,83 +1,87 @@
 # IO
 
-`IO<'a>` は、標準入出力やファイル・ネットワーク操作などの副作用を「実行されるまで評価しない遅延アクション」として表現する型です。アクションを構築したり破棄したりしただけでは外部環境への作用は一切発生せず、`let!` や `do!`、またはエントリーポイントを通じて実行された回数だけ処理が走ります。
+`IO` モジュールは、直接実行の `io def` 関数として提供される標準入出力 API（`IO.gets`・`IO.print`・`IO.puts`・`IO.eprint`・`IO.eputs` および `try_*` 版）と、外部世界への副作用を未実行の値として扱うファーストクラスの遅延アクション型 `IO<'a>` を提供します。
+
+標準入出力関数は `io def`・`def main`・トップレベル式・`tzroutine { ... }`・`IO { ... }`・`test`・`bench` の各 I/O 境界からサンク確保なしで直接呼び出せます（通常の非 `io` `def` や `pure def` からの直接呼び出しは `E1029` `io_call_requires_io_def` となります）。一方、未実行のアクションを値として構築・合成したい場合は `IO { ... }` コンピュテーション式や `IO.pure`・`IO.map`・`IO.bind` を使用します。
 
 標準入出力を読み書きする関数にはパッケージ権限 `stdio` が必要です。`IO.pure`・`IO.map`・`IO.bind` など、アクションを組み立てるだけの純粋な操作には権限は不要です。権限の宣言と検査の詳細は [パッケージ管理](../../modules/packages.md) を参照してください。
 
 ## 要点
 
-- `IO<'a>` はオペークな遅延アクションであり、値を生成した時点では副作用を起こしません。
-- `main` 関数の本体やトップレベルでは `let!` と `do!` がその場で実行され、`IO { ... }` コンピュテーション式を使うと実行を遅延したまま合成できます。
-- 標準入出力関数は `print` / `puts`（標準出力）、`eprint` / `eputs`（標準エラー出力）、`gets`（標準入力）に統一されています。
+- 標準入出力関数は `print` / `puts`（標準出力）、`eprint` / `eputs`（標準エラー出力）、`gets`（標準入力）の直接実行 `io def` 関数として提供されます。
+- 出力関数は `Display<'a> => 'a -> unit`（`try_*` 版は `Result<unit, IO.Error>`）として値を共有借用で受け取るため、`Capture<'a>` は不要であり、非 `Copy` の文字列や配列、`Drop` 実装型もムーブ消費せずにそのまま出力できます。
 - `try_` 接頭辞付きの関数は失敗を `Result<'a, IO.Error>` として返し、`try_` のない関数は失敗時にトラップします。
+- `IO<'a>` は内部に `io (unit -> 'a)` を持つオペークな遅延アクションであり、`IO { ... }` ブロックで構築した時点では副作用を起こさず、`let!` / `do!` やトップレベルで実行された回数だけ処理が走ります。
 - `def main :: unit -> i32`（または `[string] -> i32`）の戻り値およびトップレベルの `IO<i32>` 結果値がプロセスの終了コードになります。
 
-## 遅延アクションの評価モデル
+## 遅延アクション `IO<'a>` の評価モデル
 
-`IO<'a>` の内部表現は `unit -> 'a` のクロージャですが、レコードのフィールドはオペーク（内部表現非公開）であり、`action.work` のように直接参照すると `E1022` になります。ユーザーから直接呼び出せる `IO.run` も公開されていません。アクションを実行する手段は、ビルダーを持たない関数本体での `let!` / `do!`、およびトップレベルの `IO` 結果式に限定されています。
+`IO<'a>` の内部表現は `io (unit -> 'a)` のクロージャですが、レコードのフィールドはオペーク（内部表現非公開）であり、`action.work` のように直接参照すると `E1022` になります。ユーザーから直接呼び出せる `IO.run` も公開されていません。遅延 `IO<'a>` アクションを実行する手段は、`def main` や `io def` のようなビルダーを持たない関数本体での `let!` / `do!`、`IO { ... }` 内での合成、およびトップレベルの `IO` 結果式に限定されています。
 
 ```mermaid
 flowchart TD
-    build["IO アクションを構築"] --> held["IO<'a> 値として保持"]
+    build["IO { ... } で遅延アクションを構築"] --> held["IO<'a> 値として保持"]
     held --> drop["実行せずに破棄"]
     held --> exec["let! / do! で実行"]
     drop --> noop["副作用は発生しない"]
     exec --> effect["実行回数だけ入出力が発生"]
 ```
 
-アクションを変数に束縛してそのまま捨てた場合、出力は行われません。逆に同じ `IO` 値を 2 回 `do!` で実行すれば、副作用も 2 回発生します。
+`IO { ... }` ブロックの内部では `IO.puts` や `File.reads` などの `io def` を直接呼び出せますが、ブロック自体は未実行の `IO<'a>` 値を返すため、構築しただけでは副作用が発生しません。同じ `IO` 値を 2 回 `do!` で実行すれば、副作用も 2 回発生します。
 
 ```tsuzuri run=now%0Atick%0Atick
 def main :: unit -> i32 = \() ->
-    let _unused = IO.puts "not yet"
-    do! IO.puts "now"
-    let tick = IO.puts "tick"
+    let _unused = IO { IO.puts "not yet" }
+    IO.puts "now"
+    let tick = IO { IO.puts "tick" }
     do! tick
     do! tick
     0
 ```
 
-`pure def` の内部でも、標準ライブラリの `IO` アクションを「実行せずに構築すること」は許可されています。コンパイラは構築時に評価される捕捉式と遅延コールバック本体を区別して純粋性を検査します（外部入出力を伴う値の事前計算やオペークサンクの実行は `pure def` 内では拒否されます）。
+`IO { ... }` は内側の `io def` 呼び出しを遅延サンクへ閉じ込めるため、通常の非 `io` 関数や `pure def` の内部からでも、副作用を実行せずに `IO<'a>` 値を構築して返すことができます（構築時に外側で評価される式には通常の純粋性・`io` 境界検査が適用されます）。
 
 ## コンピュテーション式と `main`
 
-`def main :: unit -> i32` のように戻り値型にビルダーが付かない関数本体で `let!` や `do!` を書くと、各アクションがその場で順次実行されます。また、`Maybe` や `Result` など `IO` 以外のビルダー型を返す関数でも、値位置ではない制御文（ループ本体など）の中に書いた `do! IO...` はその場で直接実行されます（GD38）。一方、`IO { ... }` ブロックを使うと、複数のステップを合成した新しい `IO<'a>` 値を実行せずに構築できます。
+`def main :: unit -> i32` や `io def` の本体では、`IO.puts` のような直接実行 `io def` 関数を `do!` や `let!` なしでそのまま呼び出せます。さらに、`IO<'a>` 型の遅延アクションを返す関数や値に対して `let!`・`do!` を書くと、その場で順次実行されます（`Maybe` や `Result` など `IO` 以外のビルダー型を返す関数でも、値位置ではない制御文の中に書いた `do! io_action` はその場で直接実行されます）。一方、`IO { ... }` ブロックを使うと、複数のステップを合成した新しい `IO<'a>` 値を実行せずに構築できます。
 
 ```tsuzuri run=1%0A2%0Ahello%20Tsuzuri%0A7%0A42
-def greet :: string -> IO<i64>
+def greet :: own string -> IO<i64>
 fn greet name = IO {
-    do! IO.puts $"hello {name}"
+    IO.puts $"hello {name}"
     return name.length
 }
 
 def main :: unit -> i32 = \() ->
     do! IO {
         for n in [1, 2] do
-            do! IO.puts n
+            IO.puts n
     }
     let title = "Tsuzuri"
     let! length = greet title
-    do! IO.puts length
+    IO.puts length
     let! sum = IO {
         let! left = IO.pure 20
         and! right = IO.pure 22
         return left + right
     }
-    do! IO.puts sum
+    IO.puts sum
     0
 ```
 
 - `IO { ... }` 内の `for` ループは `IO.For` に展開されます。要素型に `Copy<'a>` と `Capture<'a>` が要求されるため、`[i64]` のような `Copy` 配列を反復できます。
 - `and!` は `IO.MergeSources` に展開され、左辺のアクションを実行してから右辺のアクションを実行します（並列実行ではありません）。
-- ビルダー名を省略したコンピュテーション本体で `IO` と `Maybe`（または `Result`）を組み合わせて `let!` すると、`IO.Using` を介して `IO<Maybe<...>>` や `IO<Result<...>>` が合成されます。途中で `None` や `Error` になった場合は後続ステップをスキップし、エラー型を勝手に平坦化したり変換したりしません。
+- ビルダー名を省略したコンピュテーション本体で `IO` と `Maybe`（または `Result`）を組み合わせて `let!` すると、`IO.Using` を介して `IO<Maybe<...>>` や `IO<Result<...>>` が合成されます。途中で `None` や `Error` になった場合は後続ステップをスキップし、エラー型を暗黙に変換しません。
 
 ```tsuzuri
-let! line = IO.gets ()
-let! text = line
-do! IO.puts text
+IO {
+    match IO.gets () with
+    | Maybe.Some text -> IO.puts text
+    | Maybe.None -> ()
+}
 ```
 
-上記のトップレベル式は `IO<Maybe<unit>>` 型を持ちます。標準入力から 1 行読み取り、`Some` のときのみ標準出力へ書き出し、EOF（`None`）なら何も出力せずに終了します。
+上記のトップレベル式は `IO<unit>` 型を持ちます。標準入力から 1 行読み取り、`Some` のときのみ標準出力へ書き出し、EOF（`None`）なら何も出力せずに終了します。
 
 ## 直接呼び出しと末尾ループ
 
@@ -90,7 +94,7 @@ def rec sum_to :: i64 -> i64 -> IO<i64> = \n acc -> IO {
 
 def main :: unit -> i32 = \() ->
     let! total = sum_to 1000000 0
-    do! IO.puts total
+    IO.puts total
     0
 ```
 
@@ -119,14 +123,14 @@ def main :: unit -> i32 = \() ->
 
 ### 出力の仕様
 
-- `Display<'a>` と `Capture<'a>` を満たす任意の型の値を受け取り、アクション実行時に文字列化して UTF-8 バイト列として出力します。文字列途中の NUL（`\u0000`）も切り捨てずにそのまま書き出します。
+- `Display<'a>` を満たす任意の型の値を共有借用で受け取り（`Capture<'a>` 不要）、その場で文字列化して UTF-8 バイト列として出力します。文字列途中の NUL（`\u0000`）も切り捨てずにそのまま書き出します。
 - ネイティブ環境では書き込みのたびにストリームをフラッシュします。書き込み途中で OS エラーが発生した場合、すでに送出されたバイトは巻き戻されません。
 - `string` に孤立サロゲートが含まれる場合、OS への書き込みを行う前に `Result.Error IO.InvalidEncoding` となります。
 - `tsuzuri run` は標準エラー出力をそのまま端末へ転送します（`--json` 指定時のみプロセス終了まで収集して診断に含めます）。
 
 ### 入力の仕様
 
-`IO.try_gets ()` は `IO<Result<Maybe<string>, IO.Error>>` を返します（引数には `()` を渡します）。
+`IO.try_gets ()` は `Result<Maybe<string>, IO.Error>` を直接返します（`io def`、引数には `()` を渡します）。
 
 - 1 行読み取れた場合は `Ok (Some line)` を返します。空行は `Ok (Some "")`、末尾に改行がない最終行も `Ok (Some line)` です。
 - 行末の `\n`（LF）および `\r\n`（CRLF）は取り除かれますが、単独の `\r`（CR）は保持されます。
@@ -153,24 +157,27 @@ union Error = ReadFailed | WriteFailed | InvalidEncoding | Unavailable
 
 ```tsuzuri run=encoding%0Aok%0Aaccepted%0Astdout
 def main :: unit -> i32 = \() ->
-    let! bad = IO.try_print "\uD800"
-    do! IO.puts (match bad with
+    let bad = IO.try_print "\uD800"
+    IO.puts (match bad with
         | Result.Error IO.InvalidEncoding -> "encoding"
         | Result.Error IO.WriteFailed -> "write-failed"
         | Result.Error IO.ReadFailed -> "read-failed"
         | Result.Error IO.Unavailable -> "unavailable"
         | Result.Ok _ -> "wrote")
-    let! ok = IO.try_puts "ok"
-    do! IO.puts (if Result.is_ok (ref ok) then "accepted" else "failed")
-    do! IO.eprint "note: "
-    do! IO.eputs "stderr"
-    do! IO.puts "stdout"
+    let ok = IO.try_puts "ok"
+    IO.puts (if Result.is_ok (ref ok) then "accepted" else "failed")
+    IO.eprint "note: "
+    IO.eputs "stderr"
+    IO.puts "stdout"
     0
 ```
 
-### 旧関数名からの移行（`E1040`）
+### 移行診断（`E1040`）と `tsuzuri fix`
 
-旧来の 18 関数名（E17 の名前および E17 以前の長大な名前）は廃止され、C 標準ライブラリ風の短い名前に統一されました。旧名を記述するとコンパイルエラー `E1040`（kind: `renamed_io_function`）が報告され、`tsuzuri fix` 1 ラウンドで安全に自動置換できます。
+標準入出力・OS API の移行に対して、コンパイラは `E1040` と確実な自動修正案（`tsuzuri fix` 1 ラウンドで書き換え可能）を提供します。
+
+- **旧関数名の移行（kind: `renamed_io_function`）**: 旧来の 18 関数名（E17 の名前および E17 以前の長大な名前）は廃止され、C 標準ライブラリ風の短い名前に統一されました。
+- **直接実行 `io def` 呼び出しへの移行（kind: `migrated_direct_io_call`）**: `io def` 化された関数に対して旧来の `do! IO.puts x` や非ビルダー文脈での `let! r = File.reads p` を記述すると、`E1040` が報告され、`tsuzuri fix` により `do!` の除去および `let!` から `let` への書き換えが自動で適用されます。
 
 | 廃止された旧名（E17 / E17 以前） | 現在の関数名 |
 | --- | --- |
@@ -195,9 +202,17 @@ def main :: unit -> i32 = \() ->
 
 ## 所有権・並行実行・WebAssembly
 
-- **所有権と借用**: `IO.print` などの出力関数は引数を `own 'a` として受け取るため、`string` のような非 `Copy` 値を渡すと所有権がアクション内部へムーブします。元の変数を後続でも使いたい場合は `$"hello {name}"` のように文字列補間で借用するか、参照を渡せる箇所で共有借用を利用します。また、排他借用（`ref mut`）や `Drop` 実装型の値を `IO` クロージャに捕捉させることはできません（`E1005`）。
-- **`tzroutine` との統合**: `IO` アクションはメインスレッドだけでなく、`tzroutine { ... }` 本体や `Parallel.*` のコールバック内でも `let!` / `do!` で実行できます。tzroutine が OS 入出力で待機している間も、スケジューラは他の tzroutine の実行を継続します（[tzroutine](../../concurrency/tzroutine.md)）。
+- **所有権と借用**: `IO.print`・`IO.puts`・`IO.eprint`・`IO.eputs`（および `try_*` 版）は引数を共有借用（`Display<'a> => 'a -> ...`、`Capture<'a>` 不要）で受け取るため、`string` や配列、`Drop` 実装型のような非 `Copy` 値を渡しても所有権はムーブせず、直後に元の変数をそのまま再利用できます。一方、遅延アクションを構築する `IO { ... }` ブロックへ外側の値を捕捉する際は `Capture` 規則が適用され、排他借用（`ref mut`）や `Drop` 実装型の値は捕捉できません（`E1005`）。
+- **`tzroutine` との統合**: 直接実行の `io def` 呼び出しと遅延 `IO` アクションの `let!` / `do!` 実行は、メインスレッドだけでなく `tzroutine { ... }` 本体からも行えます。tzroutine が OS 入出力で待機している間も、スケジューラは他の tzroutine の実行を継続します（[tzroutine](../../concurrency/tzroutine.md)）。
 - **WebAssembly 対応**: 既定の `wasm32` / `wasm64` ターゲットでは、プログラムから実際に到達した標準入出力操作のみを `tsuzuri_io.read_line` / `tsuzuri_io.write` としてホストからインポートします（`IO` 未使用のプログラムではインポートは増えません）。`--wasm-host` を指定しないモジュールで書き出し（`tsuzuri_io.write`）のみを使用し、`tsuzuri_io.read_line`・ホスト ABI・OS API・`--wasm-feature net`・`--allocator counting` のいずれも持たない場合は、`memory` のみをエクスポートし `tsuzuri_alloc` / `tsuzuri_free` のエクスポートを外して未使用ヒープをリンク除去します。`--wasm-host wasi` を指定した場合は WASI preview1 の `fd_read` / `fd_write` にコンパイルされます（[WebAssembly](../../compiler/webassembly.md)）。
+
+```tsuzuri run=Tsuzuri%0A7
+def main :: unit -> i32 = \() ->
+    let name = "Tsuzuri"
+    IO.puts name
+    IO.puts name.length
+    0
+```
 
 ## 引数の順序
 
@@ -207,7 +222,7 @@ def main :: unit -> i32 = \() ->
 def main :: unit -> i32 = \() ->
     let pipeline = IO.bind (\n -> IO.pure (n * 2)) >> IO.map (\n -> n + 2)
     let! answer = IO.pure 20 |> pipeline
-    do! IO.puts answer
+    IO.puts answer
     0
 ```
 
@@ -230,20 +245,20 @@ union Error = ReadFailed | WriteFailed | InvalidEncoding | Unavailable
 | `IO.bind` | `own ('a -> IO<'b>) -> own IO<'a> -> IO<'b>` | アクションの結果を次のアクション生成関数へ渡して連結 |
 | `IO.map` | `own ('a -> 'b) -> own IO<'a> -> IO<'b>` | アクションの結果に関数を適用して変換 |
 
-### 標準入出力（10 関数）
+### 標準入出力（10 関数、`io def`）
 
 | 関数 | シグネチャ | 説明 |
 | --- | --- | --- |
-| `IO.gets` | `own unit -> IO<Maybe<string>>` | 標準入力から 1 行読み取る（失敗時はトラップ） |
-| `IO.try_gets` | `own unit -> IO<Result<Maybe<string>, IO.Error>>` | 標準入力から 1 行読み取る（失敗時は `Error`） |
-| `IO.print` | `(Display<'a>, Capture<'a>) => own 'a -> IO<unit>` | 標準出力へ改行なしで書き出す（失敗時はトラップ） |
-| `IO.puts` | `(Display<'a>, Capture<'a>) => own 'a -> IO<unit>` | 標準出力へ書き出して LF を付与（失敗時はトラップ） |
-| `IO.eprint` | `(Display<'a>, Capture<'a>) => own 'a -> IO<unit>` | 標準エラー出力へ改行なしで書き出す（失敗時はトラップ） |
-| `IO.eputs` | `(Display<'a>, Capture<'a>) => own 'a -> IO<unit>` | 標準エラー出力へ書き出して LF を付与（失敗時はトラップ） |
-| `IO.try_print` | `(Display<'a>, Capture<'a>) => own 'a -> IO<Result<unit, IO.Error>>` | 標準出力へ改行なしで書き出す（失敗時は `Error`） |
-| `IO.try_puts` | `(Display<'a>, Capture<'a>) => own 'a -> IO<Result<unit, IO.Error>>` | 標準出力へ書き出して LF を付与（失敗時は `Error`） |
-| `IO.try_eprint` | `(Display<'a>, Capture<'a>) => own 'a -> IO<Result<unit, IO.Error>>` | 標準エラー出力へ改行なしで書き出す（失敗時は `Error`） |
-| `IO.try_eputs` | `(Display<'a>, Capture<'a>) => own 'a -> IO<Result<unit, IO.Error>>` | 標準エラー出力へ書き出して LF を付与（失敗時は `Error`） |
+| `IO.gets` | `own unit -> Maybe<string>` | 標準入力から 1 行読み取る（失敗時はトラップ） |
+| `IO.try_gets` | `own unit -> Result<Maybe<string>, IO.Error>` | 標準入力から 1 行読み取る（失敗時は `Error`） |
+| `IO.print` | `Display<'a> => 'a -> unit` | 標準出力へ改行なしで書き出す（失敗時はトラップ） |
+| `IO.puts` | `Display<'a> => 'a -> unit` | 標準出力へ書き出して LF を付与（失敗時はトラップ） |
+| `IO.eprint` | `Display<'a> => 'a -> unit` | 標準エラー出力へ改行なしで書き出す（失敗時はトラップ） |
+| `IO.eputs` | `Display<'a> => 'a -> unit` | 標準エラー出力へ書き出して LF を付与（失敗時はトラップ） |
+| `IO.try_print` | `Display<'a> => 'a -> Result<unit, IO.Error>` | 標準出力へ改行なしで書き出す（失敗時は `Error`） |
+| `IO.try_puts` | `Display<'a> => 'a -> Result<unit, IO.Error>` | 標準出力へ書き出して LF を付与（失敗時は `Error`） |
+| `IO.try_eprint` | `Display<'a> => 'a -> Result<unit, IO.Error>` | 標準エラー出力へ改行なしで書き出す（失敗時は `Error`） |
+| `IO.try_eputs` | `Display<'a> => 'a -> Result<unit, IO.Error>` | 標準エラー出力へ書き出して LF を付与（失敗時は `Error`） |
 
 ### コンピュテーションビルダー操作（11 関数）
 

@@ -6,7 +6,7 @@
 
 ## 要点
 
-- `save` / `load` 系関数は [`File`](../sys/file.md) のバイナリ読み書きと `TensorCodec` を組み合わせた遅延 `IO` アクションを返します。`save` が出力する `.npy` ファイルは NumPy の `np.save` とバイト単位で同一であり、`np.load` からそのまま読み込めます。
+- `save` / `load` 系関数は [`File`](../sys/file.md) のバイナリ読み書きと `TensorCodec` を組み合わせた直接実行の `io def` 関数であり、パスを共有借用 `string` で受け取って `Result<..., TensorIO.Error>` を返します。`save` が出力する `.npy` ファイルは NumPy の `np.save` とバイト単位で同一であり、`np.load` からそのまま読み込めます。
 - `mmap` や `mmap_entry` はファイルを OS の仮想アドレス空間へ読み取り専用でマッピングし、`TensorIO.view` によってデータ複製なしの `Tensor.View` を借用できます（OS は実際にアクセスされたページのみをオンデマンドに読み込みます）。
 - `MappedTensor` は `Drop` 実装を持つ非 `Copy` 所有ハンドルであり、スコープ終了時に 1 回だけマッピングを解除します。`TensorIO.view` が返すビューはリージョンによって `MappedTensor` の生存期間に紐づけられるため、アンマップ後のダングリング参照はコンパイル時に `E1013` / `E1014` で静的に阻止されます。
 - 失敗はすべて `union TensorIO.Error = Io of Os.Error | Codec of TensorCodec.Error | Unmappable of string`（`Display` 実装）として返されます。
@@ -23,40 +23,39 @@ fn path_error error =
 
 let t = Tensor.of_array [2, 2] [1.0, 2.0, 3.0, 4.0]
 let view = Tensor.view t
-let! saved = TensorIO.save "weights.npy" (ref view)
-do! IO.puts (match saved with
+let saved = TensorIO.save "weights.npy" (ref view)
+IO.puts (match saved with
     | Result.Ok _ -> "saved"
     | Result.Error error -> Display.display error)
 
-let! loaded = TensorIO.load "weights.npy"
-let weights: Result<Tensor<f64>, TensorIO.Error> = loaded
+let weights: Result<Tensor<f64>, TensorIO.Error> = TensorIO.load "weights.npy"
 match weights with
 | Result.Ok tensor ->
     let read = Tensor.view tensor
-    do! IO.puts $"{Tensor.shape read} {Tensor.as_array tensor}"
-| Result.Error error -> do! IO.puts (Display.display error)
+    IO.puts $"{Tensor.shape read} {Tensor.as_array tensor}"
+| Result.Error error -> IO.puts (Display.display error)
 
 // 要素型の異なる複数のテンソルは Raw に変換して単一のアーカイブへ格納する
 let labels = Tensor.of_array [2] [7i64, 8i64]
 let tensors = [("weights", TensorCodec.to_raw (ref view)), ("labels", TensorCodec.to_raw (Tensor.view labels))]
-let! _packed = TensorIO.save_archive TensorCodec.NpzCompressed "model.npz" (ref tensors)
-let! opened = TensorIO.load_archive "model.npz"
+let _packed = TensorIO.save_archive TensorCodec.NpzCompressed "model.npz" (ref tensors)
+let opened = TensorIO.load_archive "model.npz"
 match opened with
 | Result.Ok archive ->
     let found: Result<Tensor<i64>, TensorCodec.Error> = TensorCodec.archive_get "labels" archive
-    do! IO.puts $"{TensorCodec.archive_names archive} {Tensor.to_array (Result.get found)}"
-| Result.Error error -> do! IO.puts (Display.display error)
+    IO.puts $"{TensorCodec.archive_names archive} {Tensor.to_array (Result.get found)}"
+| Result.Error error -> IO.puts (Display.display error)
 
-let! missing = TensorIO.load_raw "missing.npy"
-let! _a = File.rm "weights.npy"
-let! _b = File.rm "model.npz"
+let missing = TensorIO.load_raw "missing.npy"
+let _a = File.rm "weights.npy"
+let _b = File.rm "model.npz"
 match missing with
 | Result.Ok _ -> IO.puts "ok"
 | Result.Error error -> IO.puts (path_error error)
 ```
 
 - **要素型の決定**: `load` や `load_text` の要素型は受け取り側の型注釈（例: `Result<Tensor<f64>, TensorIO.Error>`）から決定され、ファイル側の `dtype` と異なる場合は `Codec (DtypeMismatch ...)` となります。事前に `dtype` が分からない `.npy` ファイルを読む際は `load_raw` を使用します。
-- **エンコードの評価タイミング**: `save`・`save_raw`・`save_archive`・`save_text` は `IO` アクションを構築する時点でビューをバイト列へシリアライズするため、アクション構築後に元配列を書き換えても出力ファイルの内容には影響しません。なお、`IO` コンピュテーション式の `let!` をまたいで一時値の借用は保持できないため、ビューや配列は先に `let` で束縛してから `(ref view)` として渡します。
+- **直接実行と共有借用**: `save`・`save_raw`・`save_archive`・`save_text` は呼び出し時点でビューをバイト列へシリアライズし、ファイルへ直接書き出します。パス文字列は共有借用 `string` で受け取るため呼び出し元で複製する必要がなく、遅延アクションとして扱いたい場合は `IO { ... }` ブロックで包みます。
 - **アーカイブと文字コード**: `save_archive` は `TensorCodec.ArchiveFormat` でコンテナ形式（`Safetensors`・`SafetensorsWith`・`Npz`・`NpzCompressed`・`NpzWith`）を指定し、`load_archive` は `.npz` か Safetensors かをヘッダーから自動判別して [`TensorCodec.Archive`](./tensor-codec.md#マルチテンソルアーカイブarchiveformat-と-archive) を返します。また `load_text` はファイルが妥当な UTF-8 でない場合に `Codec (CsvParseError (0, ...))` を返します。
 
 ## 読み取り専用メモリマップ（`MappedTensor`）
@@ -66,28 +65,28 @@ match missing with
 ```tsuzuri run=float64%20[2,%203]%2015%205%0Aexpected%20dtype%20float32,%20found%20float64%0A15
 let t = Tensor.init [2, 3] (\i -> flt i)
 let view = Tensor.view t
-let! _saved = TensorIO.save "big.npy" (ref view)
+let _saved = TensorIO.save "big.npy" (ref view)
 
-let! opened = TensorIO.mmap "big.npy"
+let opened = TensorIO.mmap "big.npy"
 match opened with
 | Result.Ok mapped ->
     // ビューは mapped を共有借用し、要素データのコピーは一切発生しない
     let elements: Tensor.View<f64> = TensorIO.view (ref mapped)
     let total = Tensor.fold (\sum value -> sum + value) 0.0 (ref elements)
-    do! IO.puts $"{TensorCodec.dtype_name (TensorIO.mapped_dtype (ref mapped))} {TensorIO.mapped_shape (ref mapped)} {total} {deref (Tensor.at [1, 2] (ref elements))}"
-| Result.Error error -> do! IO.puts (Display.display error)
+    IO.puts $"{TensorCodec.dtype_name (TensorIO.mapped_dtype (ref mapped))} {TensorIO.mapped_shape (ref mapped)} {total} {deref (Tensor.at [1, 2] (ref elements))}"
+| Result.Error error -> IO.puts (Display.display error)
 
 // オープン時に期待する dtype もあわせて検査する
-let! typed = TensorIO.mmap_as TensorCodec.F32 "big.npy"
+let typed = TensorIO.mmap_as TensorCodec.F32 "big.npy"
 match typed with
-| Result.Ok _ -> do! IO.puts "ok"
-| Result.Error error -> do! IO.puts (Display.display error)
+| Result.Ok _ -> IO.puts "ok"
+| Result.Error error -> IO.puts (Display.display error)
 
-// IO 連鎖の途中では、スコープ内でマップとアンマップを完結させる with_mmap が便利
-let! summed = TensorIO.with_mmap "big.npy" (\mapped ->
+// スコープ内でマップとアンマップを完結させたい場合は with_mmap を使う
+let summed = TensorIO.with_mmap "big.npy" (\mapped ->
     let elements: Tensor.View<f64> = TensorIO.view mapped
     Tensor.fold (\sum value -> sum + value) 0.0 (ref elements))
-let! _removed = File.rm "big.npy"
+let _removed = File.rm "big.npy"
 match summed with
 | Result.Ok total -> IO.puts total
 | Result.Error error -> IO.puts (Display.display error)
@@ -112,7 +111,7 @@ fn leak mapped = TensorIO.view (ref mapped)
 
 - ビューが生存している間に `MappedTensor` をムーブまたは破棄しようとすると `E1014` で拒否されます。
 - `TensorIO.view` の戻り値型 `'a` がファイル側の実際の `dtype` と一致しない場合は、要素アクセス前に**実行時トラップ**となります。事前に `mapped_dtype` で確認するか、`mmap_as` を用いて `Result` として検査してください。
-- `MappedTensor` は `Drop` 型であるため、`IO` コンピュテーション式の `let!` 境界をまたいで保持することはできません（`E1005`）。オープン直後の `match` アーム内で処理を終えるか、コールバック完了時に確実にアンマップする `with_mmap` を使用します。
+- `MappedTensor` は `Drop` 型であるため、スコープ終了時に自動でアンマップされます。明示的な `IO { ... }` コンピュテーション式の `let!` 境界をまたいで保持することはできません（`E1005`）が、直接実行の `io def` や `def main` では通常の `let` 束縛でそのまま扱えます。コールバック完了時に確実にアンマップしたい場合は `with_mmap`（コールバック型 `io (ref MappedTensor -> 'a)`、外部ローカル変数の借用も可能）を使用します。
 - マッピング中に外部プロセスが対象ファイルを切り詰めた（truncate）場合、失われたページへアクセスした時点で OS シグナル（`SIGBUS` 等）によりプロセスが終了します（POSIX `mmap` の仕様。Windows ではマップ中のファイル切り詰め自体が OS により拒否されます）。なお、書き込み可能なメモリマップは提供していません。
 
 ## エラー型（`TensorIO.Error`）
@@ -129,29 +128,29 @@ fn leak mapped = TensorIO.view (ref mapped)
 
 ## 公開関数一覧（全 15 関数）
 
-### 1. ファイル読み書き（8 関数、要 `fs` 権限）
+### 1. ファイル読み書き（8 関数、`io def`、要 `fs` 権限）
 
 | 関数 | シグネチャ | 説明 |
 | --- | --- | --- |
-| `TensorIO.save` | `(TensorElement<'a>, Copy<'a>) => own string -> ref Tensor.View<'a> -> IO<Result<unit, Error>>` | テンソルビューを `.npy` ファイルへ書き出す |
-| `TensorIO.load` | `TensorElement<'a> => own string -> IO<Result<Tensor<'a>, Error>>` | `.npy` ファイルを期待型 `'a` のテンソルとして読み込む |
-| `TensorIO.save_raw` | `own string -> ref TensorCodec.Raw -> IO<Result<unit, Error>>` | 型消去表現 `Raw` を `.npy` ファイルへ書き出す |
-| `TensorIO.load_raw` | `own string -> IO<Result<TensorCodec.Raw, Error>>` | `.npy` ファイルをファイル側の `dtype` のまま `Raw` として読み込む |
-| `TensorIO.save_archive` | `own TensorCodec.ArchiveFormat -> own string -> ref [(string * TensorCodec.Raw)] -> IO<Result<unit, Error>>` | 指定した `ArchiveFormat`（Safetensors / `.npz`）で名前付きテンソル列をファイルへ書き出す |
-| `TensorIO.load_archive` | `own string -> IO<Result<TensorCodec.Archive, Error>>` | `.npz` / Safetensors ファイルを自動判別して読み込み `Archive` を構築 |
-| `TensorIO.save_text` | `Display<'a> => own TensorCodec.CsvOptions -> own string -> ref Tensor.View<'a> -> IO<Result<unit, Error>>` | 0〜2 次元ビューを CSV / TSV ファイルへ書き出す |
-| `TensorIO.load_text` | `Parse<'a> => own TensorCodec.CsvOptions -> own string -> IO<Result<Tensor<'a>, Error>>` | CSV / TSV ファイルを 2 次元テンソルとして読み込む |
+| `TensorIO.save` | `(TensorElement<'a>, Copy<'a>) => string -> ref Tensor.View<'a> -> Result<unit, Error>` | テンソルビューを `.npy` ファイルへ書き出す |
+| `TensorIO.load` | `TensorElement<'a> => string -> Result<Tensor<'a>, Error>` | `.npy` ファイルを期待型 `'a` のテンソルとして読み込む |
+| `TensorIO.save_raw` | `string -> ref TensorCodec.Raw -> Result<unit, Error>` | 型消去表現 `Raw` を `.npy` ファイルへ書き出す |
+| `TensorIO.load_raw` | `string -> Result<TensorCodec.Raw, Error>` | `.npy` ファイルをファイル側の `dtype` のまま `Raw` として読み込む |
+| `TensorIO.save_archive` | `own TensorCodec.ArchiveFormat -> string -> ref [(string * TensorCodec.Raw)] -> Result<unit, Error>` | 指定した `ArchiveFormat`（Safetensors / `.npz`）で名前付きテンソル列をファイルへ書き出す |
+| `TensorIO.load_archive` | `string -> Result<TensorCodec.Archive, Error>` | `.npz` / Safetensors ファイルを自動判別して読み込み `Archive` を構築 |
+| `TensorIO.save_text` | `Display<'a> => own TensorCodec.CsvOptions -> string -> ref Tensor.View<'a> -> Result<unit, Error>` | 0〜2 次元ビューを CSV / TSV ファイルへ書き出す |
+| `TensorIO.load_text` | `Parse<'a> => own TensorCodec.CsvOptions -> string -> Result<Tensor<'a>, Error>` | CSV / TSV ファイルを 2 次元テンソルとして読み込む |
 
 ### 2. 読み取り専用メモリマップ（7 関数）
 
-`mmap`・`mmap_as`・`mmap_entry`・`with_mmap` の 4 関数はパッケージ権限 `fs` を要します。マッピング済みハンドルに対する `mapped_dtype`・`mapped_shape`・`view` の 3 関数は権限不要の純粋参照操作です。
+`mmap`・`mmap_as`・`mmap_entry`・`with_mmap` の 4 関数は `io def` であり、パッケージ権限 `fs` を要します。マッピング済みハンドルに対する `mapped_dtype`・`mapped_shape`・`view` の 3 関数は権限不要の純粋参照操作です。
 
 | 関数 | シグネチャ | 説明 |
 | --- | --- | --- |
-| `TensorIO.mmap` | `own string -> IO<Result<MappedTensor, Error>>` | `.npy` ファイルを読み取り専用でメモリマップする |
-| `TensorIO.mmap_as` | `own TensorCodec.Dtype -> own string -> IO<Result<MappedTensor, Error>>` | 期待する `Dtype` の一致も検証して `.npy` をメモリマップする |
-| `TensorIO.mmap_entry` | `own string -> own string -> IO<Result<MappedTensor, Error>>` | Safetensors 内の指定名テンソル（`name`・`path` の順）をメモリマップする |
-| `TensorIO.with_mmap` | `Capture<'a> => own string -> own (ref MappedTensor -> 'a) -> IO<Result<'a, Error>>` | `.npy` をマップしてコールバックを実行し、戻る前に確実にアンマップする |
+| `TensorIO.mmap` | `string -> Result<MappedTensor, Error>` | `.npy` ファイルを読み取り専用でメモリマップする（`io def`） |
+| `TensorIO.mmap_as` | `own TensorCodec.Dtype -> string -> Result<MappedTensor, Error>` | 期待する `Dtype` の一致も検証して `.npy` をメモリマップする（`io def`） |
+| `TensorIO.mmap_entry` | `string -> string -> Result<MappedTensor, Error>` | Safetensors 内の指定名テンソル（`name`・`path` の順）をメモリマップする（`io def`） |
+| `TensorIO.with_mmap` | `string -> io (ref MappedTensor -> 'a) -> Result<'a, Error>` | `.npy` をマップしてコールバックを実行し、戻る前に確実にアンマップする（`io def`） |
 | `TensorIO.mapped_dtype` | `ref MappedTensor -> TensorCodec.Dtype` | マッピング済みテンソルの `Dtype` を取得 |
 | `TensorIO.mapped_shape` | `ref { r } MappedTensor -> ref { r } [i64]` | マッピング済みテンソルの形状スライスを共有借用で取得 |
 | `TensorIO.view` | `TensorElement<'a> => ref { r } MappedTensor -> Tensor.View<'a> { r }` | データコピーなしの読み取り専用 `Tensor.View` を取得（型不一致時はトラップ） |

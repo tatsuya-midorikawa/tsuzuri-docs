@@ -24,7 +24,7 @@
 def main :: unit -> i32 = \() ->
     let (samples, _) = Random.pcg64 42i64u |> RandomTensor.standard_normal [3]
     let view = Tensor.view (ref samples)
-    do! IO.puts $"{Tensor.shape (ref view)}"
+    IO.puts $"{Tensor.shape (ref view)}"
     0
 ```
 
@@ -37,11 +37,11 @@ def main :: unit -> i32 = \() ->
     let rng = Random.pcg64 42i64u
     let (samples, rng) = RandomTensor.normal 0.0 1.0 [2, 3] rng
     let rounded = Tensor.map (\x -> Math.round (x * 1000.0) / 1000.0) (Tensor.view samples)
-    do! IO.puts $"{Tensor.to_array rounded}"
+    IO.puts $"{Tensor.to_array rounded}"
     let (dice, rng) = RandomTensor.integers 1 7 [2, 4] rng
-    do! IO.puts $"{Tensor.to_array dice}"
+    IO.puts $"{Tensor.to_array dice}"
     let (order, _) = RandomTensor.permutation 6 rng
-    do! IO.puts $"{Tensor.to_array order}"
+    IO.puts $"{Tensor.to_array order}"
     0
 ```
 
@@ -59,7 +59,7 @@ def main :: unit -> i32 = \() ->
         if values[index] != sample then same = false
     let (left, _) = Random.pcg64_next_u64 after_tensor
     let (right, _) = Random.pcg64_next_u64 state
-    do! IO.puts $"{same} {left == right}"
+    IO.puts $"{same} {left == right}"
     0
 ```
 
@@ -83,14 +83,14 @@ def main :: unit -> i32 = \() ->
     let (shares, rng) = RandomTensor.dirichlet (Tensor.view alpha) [4] rng
     let view = Tensor.view (ref shares)
     let first_row = view[[0, 0]] + view[[0, 1]] + view[[0, 2]]
-    do! IO.puts $"{Tensor.shape (ref view)} {Math.abs (first_row - 1.0) < 1e-12}"
+    IO.puts $"{Tensor.shape (ref view)} {Math.abs (first_row - 1.0) < 1e-12}"
     let mean = Tensor.of_array [2] [1.0, -1.0]
     let cov = Tensor.of_array [2, 2] [2.0, 0.5, 0.5, 1.0]
-    do! IO.puts (describe (RandomTensor.multivariate_normal (Tensor.view mean) (Tensor.view cov) [5] rng))
+    IO.puts (describe (RandomTensor.multivariate_normal (Tensor.view mean) (Tensor.view cov) [5] rng))
     let long_mean = Tensor.of_array [3] [0.0, 0.0, 0.0]
-    do! IO.puts (describe (RandomTensor.multivariate_normal (Tensor.view long_mean) (Tensor.view cov) [5] rng))
+    IO.puts (describe (RandomTensor.multivariate_normal (Tensor.view long_mean) (Tensor.view cov) [5] rng))
     let indefinite = Tensor.of_array [2, 2] [1.0, 2.0, 2.0, 1.0]
-    do! IO.puts (describe (RandomTensor.multivariate_normal (Tensor.view mean) (Tensor.view indefinite) [5] rng))
+    IO.puts (describe (RandomTensor.multivariate_normal (Tensor.view mean) (Tensor.view indefinite) [5] rng))
     0
 ```
 
@@ -108,16 +108,16 @@ def main :: unit -> i32 = \() ->
     let mut data = [1, 2, 3, 4, 5, 6]
     let mut rows = Tensor.borrow_mut [3, 2] (ref mut data)
     let _next = RandomTensor.shuffle_axis 0 (Random.pcg64 7i64u) (ref mut rows)
-    do! IO.puts $"{data}"
+    IO.puts $"{data}"
     let (order, _) = RandomTensor.permutation 3 (Random.pcg64 7i64u)
-    do! IO.puts $"{Tensor.to_array order}"
+    IO.puts $"{Tensor.to_array order}"
     let values = Tensor.of_array [3] [10, 20, 30]
     let only_second = Tensor.of_array [3] [0.0, 1.0, 0.0]
     let (repeated, rng) = RandomTensor.choice_weighted 3 true (Tensor.view only_second) (Random.pcg64 7i64u) (Tensor.view values)
-    do! IO.puts $"{Tensor.to_array repeated}"
+    IO.puts $"{Tensor.to_array repeated}"
     let outer = Tensor.of_array [3] [2.0, 0.0, 1.0]
     let (distinct, _) = RandomTensor.choice_weighted 2 false (Tensor.view outer) rng (Tensor.view values)
-    do! IO.puts $"{Array.sort (Tensor.to_array distinct)}"
+    IO.puts $"{Array.sort (Tensor.to_array distinct)}"
     0
 ```
 

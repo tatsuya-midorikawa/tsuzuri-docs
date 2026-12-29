@@ -190,7 +190,7 @@ Utf8String      Vec             WaitGroup       ZString         ZUtf8String
 
 ```tsuzuri run=ready
 def main :: unit -> i32 = \() ->
-    do! IO.puts "ready"
+    IO.puts "ready"
     0
 ```
 
@@ -198,9 +198,11 @@ def main :: unit -> i32 = \() ->
 
 ```tsuzuri run=argc%3D0
 def main :: Array<string> -> i32 = \args ->
-    do! IO.puts $"argc={args.length}"
+    IO.puts $"argc={args.length}"
     0
 ```
+
+- `pure` でない `def main` は暗黙の I/O 許可境界であり、`IO.puts` や `File.*` などの `io def` 関数を直接呼び出せます。
 
 - `args` には実行ファイル名自身（`argv[0]`）は含まれず、渡された実引数のみが格納されます。
 - `tsuzuri run` はプログラムへ追加引数を転送しないため、`args` は空配列になります。コマンドライン引数を渡して実行する場合は `tsuzuri build` で生成したバイナリを直接起動します。
@@ -217,7 +219,8 @@ base + offset
 ```
 
 - 末尾式の型が数値・`bool`・`string`・`utf8string`・`char`・`utf8char`、または `Display` インスタンスを持つ型であれば、評価結果が標準出力へ自動出力されます（`unit` の場合は何も出力しません）。
-- 末尾式が `IO<T>` の場合はその IO アクションが1回実行されます（`IO<i32>` ならその値が終了コードとなり、それ以外の `IO<T>` は終了コード `0` となります）。
+- トップレベル式は暗黙の I/O 許可境界であり、`io def` 関数を直接呼び出せます。
+- 末尾式が `IO<T>` の場合はその遅延 IO アクションが 1 回実行されます（`IO<i32>` ならその値が終了コードとなり、それ以外の `IO<T>` は終了コード `0` となります）。
 
 ## 関連項目
 

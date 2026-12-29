@@ -26,13 +26,13 @@ use 識別子 [: 型] = 式
 record Guard { id: i64 }
 
 instance Drop<Guard> {
-    fn drop g = do! IO.puts $"drop {g.id}"
+    fn drop g = IO.puts $"drop {g.id}"
 }
 
 def main :: unit -> i32 = \() ->
     use first = Guard { id: 10 }
     use second = Guard { id: 20 }
-    do! IO.puts $"work:{first.id + second.id}"
+    IO.puts $"work:{first.id + second.id}"
     0
 ```
 
@@ -61,13 +61,13 @@ flowchart LR
 record LockGuard { id: i64 }
 
 instance Drop<LockGuard> {
-    fn drop g = do! IO.puts $"drop {g.id}"
+    fn drop g = IO.puts $"drop {g.id}"
 }
 
 def main :: unit -> i32 = \() ->
     use guard = LockGuard { id: 7 }
     Owned.drop guard
-    do! IO.puts "after-release"
+    IO.puts "after-release"
     0
 ```
 
@@ -79,16 +79,16 @@ def main :: unit -> i32 = \() ->
 record Session { id: i64 }
 
 instance Drop<Session> {
-    fn drop s = do! IO.puts $"drop {s.id}"
+    fn drop s = IO.puts $"drop {s.id}"
 }
 
-def log_using :: i64 -> unit = \n ->
-    do! IO.puts $"using:{n}"
+io def log_using :: i64 -> unit = \n ->
+    IO.puts $"using:{n}"
 
 def open_session :: i64 -> Maybe<Session> = \id ->
     if id > 0 then Maybe.Some (Session { id: id }) else Maybe.None
 
-def run_job :: i64 -> Maybe<i64> = \id ->
+io def run_job :: i64 -> Maybe<i64> = \id ->
     Maybe {
         use! s = open_session id
         let _ = log_using s.id
@@ -101,8 +101,8 @@ def show :: Maybe<i64> -> string = \m ->
     | Maybe.None -> "none"
 
 def main :: unit -> i32 = \() ->
-    do! IO.puts (show (run_job 4))
-    do! IO.puts (show (run_job 0))
+    IO.puts (show (run_job 4))
+    IO.puts (show (run_job 0))
     0
 ```
 

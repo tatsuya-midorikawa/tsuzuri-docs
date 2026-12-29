@@ -40,7 +40,7 @@ def main :: unit -> i32 = \() ->
         match stale_tok |> Anchor.read (\(state: ref UiState) -> state.clicks) with
         | Result.Ok n -> $"{n}"
         | Result.Error err -> $"{err}"
-    do! IO.puts $"clicks={count} after_drop={after}"
+    IO.puts $"clicks={count} after_drop={after}"
     0
 ```
 

@@ -66,12 +66,12 @@ copilot mcp add tsuzuri -- tsuzuri mcp
 | `tz_check` | なし（`path`, `warnings`, `implicit_copy`） | 型検査・所有権検査の診断配列とエラー・警告件数 | `tsuzuri check --json` |
 | `tz_guide` | なし（`topic`, `module`） | コンパイラ内蔵の英語言語ガイド（省略時は L0 カード、`"list"` でトピック一覧） | `tsuzuri guide` |
 | `tz_explain` | `query` | 診断 `kind` またはエラーコードの原因解説と修正例 | `tsuzuri explain` |
-| `tz_symbol` | `id` | 単一シンボルのシグネチャ、引数渡しモード、推論効果、計装箇所、呼び出し関係、関連テスト | `tsuzuri kg show` |
+| `tz_symbol` | `id` | 単一シンボルのシグネチャ（`pure def` / `io def`・`io (A -> B)` を含む）、引数渡しモード、推論効果、計装箇所、呼び出し関係、関連テスト | `tsuzuri kg show` |
 | `tz_brief` | なし（`id`, `budget`） | L0（プロジェクト）・L1（モジュール）・L2（宣言）の要約カード | `tsuzuri kg brief` |
 | `tz_search` | `query`（`kind`, `limit`） | 名前・シグネチャ・ドキュメント先頭行の部分一致検索結果 | `tsuzuri kg search` |
 | `tz_callers` | `id`（`relation`, `depth`, `limit`） | 関数の呼び出し元（`calls`）または型の参照・実装箇所（`uses_type`） | `tsuzuri kg callers` / `uses` |
 | `tz_path` | `from`, `to`（`relations`, `depth`） | 2 つの宣言を結ぶ最短エッジ経路 | `tsuzuri kg path` |
-| `tz_find` | `query`（`limit`） | 型シグネチャによる標準ライブラリ・プロジェクト横断検索 | `tsuzuri kg find` |
+| `tz_find` | `query`（`limit`） | 型シグネチャによる標準ライブラリ・プロジェクト横断検索（`pure (...)` / `io (...)` の変性照合を含む） | `tsuzuri kg find` |
 | `tz_impact` | `old`（`new`） | ルート配下の 2 ディレクトリ間の API・効果差分と影響テスト一覧 | `tsuzuri kg impact` |
 | `tz_fix_plan` | なし（`path`, `applicability`） | 自動適用可能な修正案の一覧と統一差分（ファイルへの書き込みは行わない） | `tsuzuri fix --dry-run` |
 | `tz_diagram` | `kind`（`id`, `depth`, `max_nodes`, `format`） | モジュール・型・呼び出し・所有権・並行・配置・状態遷移の 7 種の図表 | `tsuzuri kg diagram` |

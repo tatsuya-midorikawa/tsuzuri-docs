@@ -51,6 +51,7 @@
 | `--json` | オフ | 診断メッセージを標準エラーへ 1 行 1 オブジェクトの JSON Lines で出力（`test`・`bench`・`api-diff`・`audit`・`prove`・`find`・`explain`・`guide`・`fix`・`kg`・`watch` では各コマンドの構造化出力も有効化） |
 | `--deny-warnings` | オフ | `check`・`build`・`run`・`test`・`bench`・`doc`・`script`・`audit` で警告が 1 件でもあれば終了コード `1` で停止 |
 | `--warn implicit-copy` | オフ | 配列・リスト・非 Copy `dyn` 値の暗黙ディープコピー箇所に警告 `W1006` を報告 |
+| `--warn stack-escape` | オフ | `new` なしで `let`・`let mut` 束縛した 64 KiB 以下の非空配列・リストリテラルがスコープ外へ脱出しヒープ昇格する箇所に警告 `W1015`（`new ` 挿入の `likely` 修正案付き）を報告 |
 | `--warn untrusted-extern` | オフ | ルートパッケージで宣言・使用されている `@trusted` 未付与の `extern` 関数に警告 `W1010` を報告 |
 | `--warn unwrap` | オフ | ルートパッケージ内の `Maybe.get`・`Result.get`・`Result.err` の使用箇所に警告 `W1011` を報告 |
 | `--report parallel` | オフ | `check` 専用。`Parallel` への置換提案とコールバック純粋性判定を標準出力へ報告（`--contracts prove` とは併用不可） |
@@ -110,10 +111,10 @@
 | `notarize` | `--keychain-profile NAME` | 必須（1 回だけ）。`xcrun notarytool store-credentials` で作ったキーチェーンのプロファイル名。`notarytool` に名前だけを渡し、秘密は受け取らない（[公証](./macos-app-bundle.md#公証tsuzuri-notarize)） |
 | `doc` | `--target TARGET` | 指定したターゲット（`native`・`wasm32`・`wasm64`・トリプル）のソースと宣言のみを出力（省略時はホスト） |
 | `api-diff` | `--target TARGET` | 指定したターゲットだけを比較（省略時はターゲット依存プロジェクトで全 7 プロファイルを比較） |
-| `api-diff` | `--effective` | 依存解決・型検査しエイリアス展開後・引数規約補完後の実効 API を比較 |
+| `api-diff` | `--effective` | 依存解決・型検査し、エイリアス展開後・引数規約補完後・`pure` / `io` 呼び出し段階・実効所有権コントラクト 4 項目を含む実効 API を比較 |
 | `find` / `kg find` | `--project DIR` | 標準ライブラリに加えて `DIR` のプロジェクト宣言も検索（`find` 専用） |
 | `find` / `kg find` | `--module NAME`, `--limit N` | 対象モジュール名の絞り込みと表示上限（1〜100、既定 `20`） |
-| `find` / `kg find` | `--result TYPE`, `--takes TYPE` | 戻り値型（1 回）および引数に含まれる型（複数回可）による検索 |
+| `find` / `kg find` | `--result TYPE`, `--takes TYPE` | 戻り値型（1 回）および引数に含まれる型（複数回可）による検索（`pure (...)` / `io (...)` の `pure <: 通常 <: io` 変性照合に対応） |
 | `explain` | `--catalog` | 登録されている全診断 `kind` の一覧を出力 |
 | `guide` | `--level 0\|1`, `--topic NAME`, `--list` | AI ガイドの詳細度、単一トピック抽出、トピック一覧表示 |
 | `guide` | `--agents [DIR]`, `--llms-txt [DIR]` | `DIR` のマニフェストから `AGENTS.md` / `llms.txt` 相当の本文を標準出力へ生成 |
@@ -125,7 +126,7 @@
 | `bindgen` | `--api LIST` | `--winmd`・`--objc` で生成する API の一覧のファイル（1 行に 1 項目） |
 | `bindgen` | `--min-version X.Y` | `--objc` の弱い import（`@weak`）の判定と Clang のターゲットに使う macOS の最低の版（12.0 以上。既定は `MACOSX_DEPLOYMENT_TARGET`、無ければ `12.0`） |
 | `bindgen` | `--buffer F:P:L` | C 関数 `F` のポインタ引数 `P` と直後の長さ引数 `L` を `ref [T]` に統合（繰り返し可） |
-| `bindgen` | `--consume F:P` | C 関数 `F` のオペークハンドル引数 `P` を借用ではなく所有権ムーブに変更（繰り返し可） |
+| `bindgen` | `--consume F:P` | C 関数 `F` のオペークハンドル引数 `P` を借用ではなく所有権ムーブに変更し、生成する `extern def` へ `@consumes(...)` を自動付与（繰り返し可） |
 | `bindgen` | `--nonnull F:T` | C 関数 `F` の引数または `return` を `Maybe` ではなく非 Null 型として生成（繰り返し可） |
 | `mcp` | `--root DIR`, `--kg-dir DIR` | MCP サーバーのプロジェクトルートと知識グラフ読み込み先ディレクトリを指定 |
 | `check` / `build` / `run` / `test` | `--kg`, `--no-kg`, `--kg-dir DIR` | 単一ファイルでの知識グラフ強制出力（ターゲットごとにキャッシュが分かれるプロジェクトの、ホストと違うターゲットの `check` でも書く）、出力抑止、出力先ディレクトリの変更 |

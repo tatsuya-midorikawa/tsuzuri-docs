@@ -1,6 +1,6 @@
 # Random
 
-`Random` は、OS カーネルのエントロピー源から取得する暗号論的乱数（`IO` アクション）と、明示シードから決定論的に乱数列を生成する純粋な擬似乱数生成器を提供する標準モジュールです。純粋な擬似乱数生成器として、32 ビット出力の軽量生成器 `Random.Pcg`（PCG-XSH-RR 64/32）と、64 ビット出力・シード列 `Random.SeedSequence` による独立ストリーム分岐・15 種類のスカラー確率分布サンプリングを備える `Random.Pcg64`（PCG-XSL-RR 128/64）の 2 系統を提供します。暗黙のグローバル乱数状態は一切存在しません。
+`Random` は、OS カーネルのエントロピー源から取得する暗号論的乱数（直接実行の `io def` 関数）と、明示シードから決定論的に乱数列を生成する純粋な擬似乱数生成器を提供する標準モジュールです。純粋な擬似乱数生成器として、32 ビット出力の軽量生成器 `Random.Pcg`（PCG-XSH-RR 64/32）と、64 ビット出力・シード列 `Random.SeedSequence` による独立ストリーム分岐・15 種類のスカラー確率分布サンプリングを備える `Random.Pcg64`（PCG-XSL-RR 128/64）の 2 系統を提供します。暗黙のグローバル乱数状態は一切存在しません。
 
 OS エントロピーを参照する関数（`Random.bytes`・`Random.next_u64`・`Random.pcg64_from_os`）にはパッケージ権限 `random` が必要です。一方、シードを明示して初期化する関数（`Random.pcg`・`Random.pcg64`・`Random.seed_sequence`）および生成器を進める全関数・確率分布関数には権限は不要であり、`pure def` 内や既定の `wasm32` / `wasm64` でもそのまま利用できます。
 
@@ -22,20 +22,20 @@ OS エントロピーを参照する関数（`Random.bytes`・`Random.next_u64`�
 
 ```tsuzuri run=0%0A16%0Ainvalid%20input%0Aok
 def main :: unit -> i32 = \() ->
-    let! empty = Random.bytes 0
-    do! IO.puts (match empty with
+    let empty = Random.bytes 0
+    IO.puts (match empty with
         | Result.Ok data -> $"{data.length}"
         | Result.Error error -> Os.message error)
-    let! key = Random.bytes 16
-    do! IO.puts (match key with
+    let key = Random.bytes 16
+    IO.puts (match key with
         | Result.Ok data -> $"{data.length}"
         | Result.Error error -> Os.message error)
-    let! negative = Random.bytes (-1)
-    do! IO.puts (match negative with
+    let negative = Random.bytes (-1)
+    IO.puts (match negative with
         | Result.Ok _ -> "unexpected"
         | Result.Error error -> Os.message error)
-    let! word = Random.next_u64 ()
-    do! IO.puts (if Result.is_ok (ref word) then "ok" else "failed")
+    let word = Random.next_u64 ()
+    IO.puts (if Result.is_ok (ref word) then "ok" else "failed")
     0
 ```
 
@@ -64,13 +64,13 @@ fn two_u32 seed seq =
 
 def main :: unit -> i32 = \() ->
     let (a, b) = two_u32 42i64u 54i64u
-    do! IO.puts $"{a} {b}"
+    IO.puts $"{a} {b}"
     let same = Random.pcg 42i64u 54i64u
     let (x, _) = Random.pcg_next_u32 same
     let (y, _) = Random.pcg_next_u32 same
-    do! IO.puts $"{x == y}"
+    IO.puts $"{x == y}"
     let (wide, _) = Random.pcg_next_u64 (Random.pcg 42i64u 54i64u)
-    do! IO.puts $"{wide}"
+    IO.puts $"{wide}"
     0
 ```
 
@@ -89,11 +89,11 @@ def main :: unit -> i32 = \() ->
     let rng = Random.pcg64 42i64u
     let (first, rng1) = Random.pcg64_next_u64 rng
     let (second, _) = Random.pcg64_next_u64 rng1
-    do! IO.puts $"{first} {second}"
+    IO.puts $"{first} {second}"
     let (unit, _) = Random.pcg64_next_f64 rng
-    do! IO.puts $"{unit}"
+    IO.puts $"{unit}"
     let (die, _) = Random.pcg64_next_i64_range 1 7 rng
-    do! IO.puts $"{die}"
+    IO.puts $"{die}"
     0
 ```
 
@@ -103,8 +103,8 @@ def main :: unit -> i32 = \() ->
 
 ```tsuzuri run=true
 def main :: unit -> i32 = \() ->
-    let! seeded = Random.pcg64_from_os ()
-    do! IO.puts (match seeded with
+    let seeded = Random.pcg64_from_os ()
+    IO.puts (match seeded with
         | Result.Ok rng ->
             let (unit, _) = Random.pcg64_next_f64 rng
             $"{unit >= 0.0 && unit < 1.0}"
@@ -135,11 +135,11 @@ fn first_output sequence =
 
 def main :: unit -> i32 = \() ->
     let combined = Random.seed_sequence [1i64u, 2i64u, 3i64u]
-    do! IO.puts $"{first_output (ref combined)}"
+    IO.puts $"{first_output (ref combined)}"
     let (children, parent) = Random.seed_sequence_spawn 3 (Random.seed_sequence [2026i64u])
-    do! IO.puts $"{first_output (ref children[0])} {first_output (ref children[1])} {first_output (ref children[2])}"
+    IO.puts $"{first_output (ref children[0])} {first_output (ref children[1])} {first_output (ref children[2])}"
     let (later, _) = Random.seed_sequence_spawn 1 parent
-    do! IO.puts $"{first_output (ref later[0]) != first_output (ref children[0])}"
+    IO.puts $"{first_output (ref later[0]) != first_output (ref children[0])}"
     0
 ```
 
@@ -175,12 +175,12 @@ def main :: unit -> i32 = \() ->
     let (waiting, rng2) = Random.pcg64_exponential 2.0 rng1
     let (shape, rng3) = Random.pcg64_gamma 2.5 1.5 rng2
     let (share, rng4) = Random.pcg64_beta 2.0 5.0 rng3
-    do! IO.puts $"{round3 normal} {round3 waiting} {round3 shape} {round3 share}"
+    IO.puts $"{round3 normal} {round3 waiting} {round3 shape} {round3 share}"
     let (successes, rng5) = Random.pcg64_binomial 1000 0.4 rng4
     let (events, rng6) = Random.pcg64_poisson 3.5 rng5
     let (trials, rng7) = Random.pcg64_geometric 0.2 rng6
     let (hit, _) = Random.pcg64_bernoulli 0.3 rng7
-    do! IO.puts $"{successes} {events} {trials} {hit}"
+    IO.puts $"{successes} {events} {trials} {hit}"
     0
 ```
 
@@ -208,8 +208,8 @@ fn heads count generator =
     seen
 
 def main :: unit -> i32 = \() ->
-    do! IO.puts $"{Math.round (mean_of_normals 10000 (Random.pcg64 7i64u) * 1000.0) / 1000.0}"
-    do! IO.puts $"{heads 10000 (Random.pcg64 7i64u)}"
+    IO.puts $"{Math.round (mean_of_normals 10000 (Random.pcg64 7i64u) * 1000.0) / 1000.0}"
+    IO.puts $"{heads 10000 (Random.pcg64 7i64u)}"
     0
 ```
 
@@ -251,7 +251,7 @@ def main :: unit -> i32 = \() ->
 ```tsuzuri run=true
 def main :: unit -> i32 = \() ->
     let (sample, _) = Random.pcg64 42i64u |> Random.pcg64_uniform 5.0 6.0
-    do! IO.puts $"{sample >= 5.0 && sample < 6.0}"
+    IO.puts $"{sample >= 5.0 && sample < 6.0}"
     0
 ```
 
@@ -265,13 +265,13 @@ record Pcg64        // 不透明（opaque）、Copy。PCG-XSL-RR 128/64 生成�
 record SeedSequence // 不透明（opaque）、非 Copy。エントロピーミキシングと子ストリーム分岐状態
 ```
 
-### 1. OS エントロピー乱数（3 関数）
+### 1. OS エントロピー乱数（3 関数、`io def`）
 
 | 関数 | シグネチャ | 説明 |
 | --- | --- | --- |
-| `Random.bytes` | `own i64 -> IO<Result<[ubyte], Os.Error>>` | OS の CSPRNG から `count` バイトを取得（範囲 `0..=2^30` 外は `InvalidInput`） |
-| `Random.next_u64` | `own unit -> IO<Result<i64u, Os.Error>>` | OS の 8 バイト暗号論的乱数をリトルエンディアンの `i64u` として取得 |
-| `Random.pcg64_from_os` | `own unit -> IO<Result<Random.Pcg64, Os.Error>>` | OS の 32 バイト乱数をシードとして初期化した `Pcg64` を返す |
+| `Random.bytes` | `own i64 -> Result<[ubyte], Os.Error>` | OS の CSPRNG から `count` バイトを取得（範囲 `0..=2^30` 外は `InvalidInput`） |
+| `Random.next_u64` | `own unit -> Result<i64u, Os.Error>` | OS の 8 バイト暗号論的乱数をリトルエンディアンの `i64u` として取得 |
+| `Random.pcg64_from_os` | `own unit -> Result<Random.Pcg64, Os.Error>` | OS の 32 バイト乱数をシードとして初期化した `Pcg64` を返す |
 
 ### 2. 32 ビット生成器 `Random.Pcg`（3 関数、`pure def`）
 

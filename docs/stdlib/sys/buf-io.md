@@ -77,14 +77,16 @@ class ByteWrite<'w> {
 - `ByteRead.read_into`: `buffer[0 ..< n]` へ最大 `buffer.length` バイトを読み込み `Ok n`（`0 <= n <= buffer.length`）を返します。`Ok 0` はストリーム終端（EOF）または `buffer.length == 0` を表し、`1 <= n < buffer.length` は正常な部分読み取り（ショートリード）です。
 - `ByteWrite.write_some`: `data` の先頭から最大 `data.length` バイトを書き込み `Ok n`（`0 <= n <= data.length`）を返します。非空の `data` に対して `Ok 0` を返した場合、`BufWriter` はこれ以上書き込めない異常として `BufIo.WriteZero` を返します。`flush_stream` は下位シンク固有のバッファをフラッシュします（既定実装は `Result.Ok ()`）。
 
-| 型 | `ByteRead` | `ByteWrite` | 動作と必要な権限・ターゲット到達性 |
+| 型 | `ByteRead` | `ByteWrite` | 動作と必要な権限・エフェクト境界・ターゲット到達性 |
 | --- | --- | --- | --- |
-| [`File.Handle`](./file.md) | 対応 | 対応 | `File.read_into` / `File.write_slice` へ委譲（ハンドルの取得元に応じて `fs` または `stdio` 権限、`--wasm-host wasi` 対応） |
-| [`Net.TcpStream`](./net.md) | 対応 | 対応 | タイムアウト `Maybe.None`（無期限）で `Net.read_into` / `Net.write_slice` へ委譲（`net` 権限） |
-| `BufIo.TcpTimeout` | 対応 | 対応 | 構成したミリ秒タイムアウト `Maybe<i64>` 付きで `Net.read_into` / `Net.write_slice` へ委譲（`net` 権限） |
-| `BufIo.Cursor` | 対応 | — | 所有 `[ubyte]` 上のインメモリ読み取り（`chunked_cursor` で 1 回あたりの最大読み取り長を制限可能、権限不要・全ターゲット対応） |
-| [`Vec<ubyte>`](../collections/vec.md) | — | 対応 | `Vec.extend_slice` によるインメモリ追記（権限不要・全ターゲット対応） |
+| [`File.Handle`](./file.md) | 対応（`io fn`） | 対応（`io fn`） | `File.read_into` / `File.write_slice` へ委譲（ハンドルの取得元に応じて `fs` または `stdio` 権限、`--wasm-host wasi` 対応） |
+| [`Net.TcpStream`](./net.md) | 対応（`io fn`） | 対応（`io fn`） | タイムアウト `Maybe.None`（無期限）で `Net.read_into` / `Net.write_slice` へ委譲（`net` 権限） |
+| `BufIo.TcpTimeout` | 対応（`io fn`） | 対応（`io fn`） | 構成したミリ秒タイムアウト `Maybe<i64>` 付きで `Net.read_into` / `Net.write_slice` へ委譲（`net` 権限） |
+| `BufIo.Cursor` | 対応（通常 `fn`） | — | 所有 `[ubyte]` 上のインメモリ読み取り（`chunked_cursor` で 1 回あたりの最大読み取り長を制限可能、権限不要・全ターゲット対応） |
+| [`Vec<ubyte>`](../collections/vec.md) | — | 対応（通常 `fn`） | `Vec.extend_slice` によるインメモリ追記（権限不要・全ターゲット対応） |
 | ユーザー定義型 | 実装可 | 実装可 | `instance ByteStream.ByteRead<MySource>` / `instance ByteStream.ByteWrite<MySink>` で単相化統合 |
+
+`File.Handle`・`Net.TcpStream`・`BufIo.TcpTimeout` のインスタンスは `io fn`、インメモリの `BufIo.Cursor`・`Vec<ubyte>` のインスタンスは通常の `fn` として実装されています。そのため、`BufIo` のジェネリック関数は `Cursor` や `Vec<ubyte>` に対して通常の `def` から呼び出せる一方、`File.Handle` や `Net.TcpStream` に対しては具体的な呼び出し地点で `io` 境界（`io def`・`main`・`tzroutine`・`IO { ... }` 等）が静的に強制されます。
 
 `BufIo` は内部で `Net` の型を参照しますが、コンパイラの到達可能性解析により **`Cursor`・`Vec<ubyte>`・`File.Handle`・ユーザー定義型のみを使うプログラムでは `@tsuzuri_net_*` シンボルが一切出力されません**。そのため、ソケット非対応の既定 `wasm32` / `wasm64` や `--wasm-host wasi` でもそのままコンパイル・実行でき、不要な `net` 権限も要求されません。
 

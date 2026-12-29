@@ -21,13 +21,13 @@ Tsuzuri では、`string` や `Vec<T>` などの標準メモリ資源は所有�
 record Guard { id: i64 }
 
 instance Drop<Guard> {
-    fn drop self = do! IO.puts $"release {self.id}"
+    fn drop self = IO.puts $"release {self.id}"
 }
 
 def main :: unit -> i32 = \() ->
     let first = Guard { id: 10 }
     let second = Guard { id: 20 }
-    do! IO.puts $"work: {first.id}, {second.id}"
+    IO.puts $"work: {first.id}, {second.id}"
     0
 ```
 
@@ -43,7 +43,7 @@ def main :: unit -> i32 = \() ->
 | クロージャ捕捉の制限 | 再利用可能な通常のクロージャへ `Drop` 型を捕捉すると `E1005`（1回実行の `tzroutine { ... }` へのムーブや `Owned.function` での所有捕捉は可能） |
 | 部分ムーブ・更新構文の禁止 | 非 `Copy` フィールドの個別ムーブや `{ value with ... }` 更新構文は、不完全な値に対する `drop` 実行を防ぐため `E1012` で禁止 |
 | `drop` 本体内の制限 | `fn drop self` の内部で `deref self = ...` による全体置換、自己フィールド・要素への代入、および `self` 全体を他関数へ `ref mut` として渡す操作は無限再帰や再初期化を防ぐため `E1012` で禁止 |
-| FFI / 純粋関数境界 | `export` / `extern` シグネチャでの `Drop` 型の使用は `E1008`、`pure def` での利用者定義 `Drop` 型の保持・破棄は `E1029` |
+| FFI / 純粋関数・I/O 境界 | `export` / `extern` シグネチャでの `Drop` 型の使用は `E1008`、`pure def` での利用者定義 `Drop` 型の保持・破棄は `E1029`。一方、`fn drop` 本体は暗黙の I/O 許可境界であり、`io def` 関数を直接呼び出せる |
 
 ## 破棄のタイミングと解放順序
 
@@ -64,17 +64,17 @@ def main :: unit -> i32 = \() ->
 record Resource { id: i64 }
 
 instance Drop<Resource> {
-    fn drop self = do! IO.puts $"drop {self.id}"
+    fn drop self = IO.puts $"drop {self.id}"
 }
 
 def main :: unit -> i32 = \() ->
     let early = Resource { id: 7 }
     let mut slot = Resource { id: 1 }
-    do! IO.puts "step1"
+    IO.puts "step1"
     slot = Resource { id: 99 }
-    do! IO.puts "step2"
+    IO.puts "step2"
     Owned.drop early
-    do! IO.puts "step3"
+    IO.puts "step3"
     0
 ```
 
@@ -104,18 +104,18 @@ flowchart TD
 record Part { label: string }
 
 instance Drop<Part> {
-    fn drop self = do! IO.puts $"field {self.label}"
+    fn drop self = IO.puts $"field {self.label}"
 }
 
 record Whole { a: Part, b: Part }
 
 instance Drop<Whole> {
-    fn drop _self = do! IO.puts "outer drop"
+    fn drop _self = IO.puts "outer drop"
 }
 
 def main :: unit -> i32 = \() ->
     let _w = Whole { a: Part { label: "A" }, b: Part { label: "B" } }
-    do! IO.puts "body end"
+    IO.puts "body end"
     0
 ```
 
@@ -132,7 +132,7 @@ Tsuzuri では、同一関数内の `try ... with ... finally` が捕捉する `
 record ScopeGuard { id: i64 }
 
 instance Drop<ScopeGuard> {
-    fn drop self = do! IO.puts $"cleanup {self.id}"
+    fn drop self = IO.puts $"cleanup {self.id}"
 }
 
 def checked_step :: i32 -> i32 -> Result<i32, Exception> = \a b ->
@@ -146,7 +146,7 @@ def main :: unit -> i32 = \() ->
     let msg = match checked_step 2147483647 1 with
         | Result.Ok _ -> "ok"
         | Result.Error _ -> "caught overflow"
-    do! IO.puts msg
+    IO.puts msg
     0
 ```
 
@@ -162,12 +162,12 @@ def main :: unit -> i32 = \() ->
 record Session { name: string }
 
 instance Drop<Session> {
-    fn drop self = do! IO.puts $"close {self.name}"
+    fn drop self = IO.puts $"close {self.name}"
 }
 
 def main :: unit -> i32 = \() ->
     use s = Session { name: "session" }
-    do! IO.puts $"using {s.name}"
+    IO.puts $"using {s.name}"
     0
 ```
 
@@ -178,7 +178,7 @@ def main :: unit -> i32 = \() ->
 `Drop.drop` の戻り値型は `unit` であるため、解放時の失敗を呼び出し元へ `Result` として返すことができません。そのため標準ライブラリの `File.Handle` や `Net.TcpStream` はあえて `Drop` を実装しておらず（`use` では束縛できません）、フラッシュ時のディスク満杯などの I/O エラーを取りこぼさないよう `File.close` やスコープヘルパー `File.with_open` で明示的に閉じる設計になっています。
 
 - **失敗しない解放処理（メモリ・ロック・タイマー停止・チャネル閉鎖・C ハンドル破棄）**: `Drop` インスタンスを実装し、`let` または `use` で自動解放に任せる（早期解放は `Owned.drop`）。
-- **クローズ時に検査すべき `Result` エラーを返す I/O ハンドル**: `File.with_open` や明示的な `close` 関数を用いて `IO<Result<..., Os.Error>>` を処理する。
+- **クローズ時に検査すべき `Result` エラーを返す I/O ハンドル**: `File.with_open` や明示的な `close` 関数（いずれも直接実行の `io def`）を用いて `Result<..., Os.Error>` を処理する。
 - **複数所有者での共有・循環構造**: 共有所有には [`Rc` / `Arc`](../stdlib/memory/rc.md)（最後の所有者が破棄されたときに1回 `drop` を実行）、循環グラフには [`Arena`](../stdlib/memory/arena.md)（アリーナ破棄時に全要素を一括解放）を使用する。
 
 ## 関連項目

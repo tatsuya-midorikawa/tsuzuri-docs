@@ -33,7 +33,7 @@ flowchart TD
 
 ## 第 1 層：Maybe と Result による回復可能な失敗
 
-外部入力の検証、検索での未発見、システムコールやネットワークの失敗など、プログラムのコントラクト違反ではない通常の失敗はすべて標準共用体 `Maybe<'a>`（`None | Some of 'a`）または `Result<'a, 'e>`（`Ok of 'a | Error of 'e`）で返します。
+外部入力の検証、検索での未発見、システムコールやネットワークの失敗など、プログラムのコントラクト違反ではない通常の失敗はすべて標準共用体 `Maybe<'a>`（`None | Some of 'a`）または `Result<'a, 'e>`（`Ok of 'a | Error of 'e`）で返します。標準の OS / I/O API は直接実行の `io def` として `Result<T, Os.Error>` を 1 層で返すため、`io def` 本体で戻り値型を `Result<T, (Os.Error | Json.Error)>` のように宣言すれば、明示的な `Result { ... }` を省略しても期待エラー型が各 `let!`・`match!`・`return!` へ伝播し、`Result.map_err (\e -> e) step` で匿名共用体エラーへ統合できます。
 
 ```tsuzuri run=360%20%2F%20invalid%20quantity
 def validate_qty :: i64 -> Result<i64, string> = \qty ->
@@ -100,25 +100,25 @@ $"{show_add 40i32 2i32} / {show_add 2147483647i32 1i32}"
 `finally` 節は省略可能であり、記述した場合は型が `unit` でなければなりません（`E1003`）。
 
 ```tsuzuri run=body-ok%0Afinally%0A40%0Ahandler%0Afinally%0Aoverflow
-def doubled :: i8 -> string = \x ->
+io def doubled :: i8 -> string = \x ->
     let outcome =
         try
             let v = @checked (x * 2i8)
-            do! IO.puts "body-ok"
+            IO.puts "body-ok"
             v
         with
         | e is OverflowException ->
-            do! IO.puts "handler"
+            IO.puts "handler"
             e
         finally
-            do! IO.puts "finally"
+            IO.puts "finally"
     match outcome with
     | Result.Ok n -> str n
     | Result.Error _ -> "overflow"
 
 def main :: unit -> i32 = \() ->
-    do! IO.puts (doubled 20i8)
-    do! IO.puts (doubled 100i8)
+    IO.puts (doubled 20i8)
+    IO.puts (doubled 100i8)
     0
 ```
 

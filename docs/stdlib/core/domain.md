@@ -50,8 +50,8 @@ def describe :: Result<i64, Domain.Failure> -> string = \outcome ->
 def main :: unit -> i32 = \() ->
     let data = [4, 8, 15]
     let empty: [i64] = []
-    do! IO.puts (describe (Domain.run (\() -> average data)))
-    do! IO.puts (describe (Domain.run (\() -> average empty)))
+    IO.puts (describe (Domain.run (\() -> average data)))
+    IO.puts (describe (Domain.run (\() -> average empty)))
     0
 ```
 

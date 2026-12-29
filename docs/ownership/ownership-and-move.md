@@ -184,6 +184,8 @@ warning[W1006]: implicit copy of an array allocates and copies every element; bo
 
 複製が本当に必要な箇所では `Array.copy` または `List.copy` を呼び出して意図を明示します。これにより `W1006` は抑止されます。また、関数定義に [`@no_copy` 属性](../expressions/contracts-and-attributes.md)を付与すると、その関数および呼び出し先で暗黙のディープコピーが一切発生しないことをコンパイルエラー（`E1031`）として強制できます。
 
+同様に、`new` を付けずに `let`・`let mut` で束縛した 64 KiB 以下の非空配列リテラル `[...]` や連結リストリテラル `[|...|]` が、返却・`own` 渡し・クロージャ捕捉・全体の `ref mut` 借用などによってスコープ外へ脱出しスタックからヒープへ昇格する箇所は、`--warn stack-escape`（`W1015`）およびエディタのインレイヒント（`heap (stack-escape)`）で確認できます。各 `W1015` には `new ` を挿入する `likely` 修正案が付くため、`tsuzuri fix --applicability likely` で一括修正できます。
+
 ```tsuzuri run=6
 let original = [1, 2, 3]
 let cloned = Array.copy (ref original)
@@ -244,6 +246,26 @@ result[3]
 ```
 
 `@no_copy` が通過していることからも分かるとおり、`xs = Array.update_at ... xs` では要素配列の暗黙コピーは一切行われません。ただし、既存の借用・スライスが残っている変数、`for ... in` で走査中のコレクション、`as` パターン等で束縛領域が重なる場合、参照やリストの tail を経由する射影、および利用者定義の `Drop` 型を経由する射影では、意味論と安全性を保つためコピーが維持されます。
+
+## 明示的な消費の強制（`@must_consume` / `@consumes`）
+
+`Drop` による暗黙解放ではなく、トランザクションのコミット・ロールバックやエラー結果を伴う解放など、**呼び出し側がすべての到達可能な経路で値を必ず消費すること**をコンパイル時に強制したい型には `@must_consume` 属性を付与できます（オプトイン。未指定の型の規則は従来どおりです）。
+
+```tsuzuri run=99
+@must_consume
+record Token { id: i64 }
+
+def finish :: own Token -> i64 = \tok ->
+    let Token { id } = tok
+    id
+
+let tok = Token { id: 99 }
+finish tok
+```
+
+- **配置と対象**: `@must_consume` は `record`・`union`・非 `copy` の `extern type` に付与でき、`@consumes` / `@consumes(1, 3)` は所有ハンドル（`H` または `Maybe<H>`）を消費する `extern def` に付与します（いずれも宣言属性の位置でのみ特別な意味を持ち、通常の識別子としても使用可能）。`@must_consume` 型をフィールド・ペイロード・要素として含む `record`・`union`（`Maybe`・`Result` を含む）・タプル・匿名共用体にも消費義務が推移的に伝播します。
+- **`Copy`・`Drop`・クロージャ・ジェネリクスの制約**: 消費必須型は常に非 `Copy` であり、`instance Drop` や `deriving (Default)` は `E1016`（`must_consume_cannot_implement_drop`）で拒否されます。再利用可能なクロージャ・部分適用・`Owned.function` への捕捉（`E1005` `must_consume_closure_capture`）および `Maybe`/`Result` 以外のジェネリック型・ジェネリック関数への具体化（`E1005` `must_consume_in_generic_type`）も禁止されます（1 回だけ所有権を移す `tzroutine { ... }` へのムーブ捕捉は許可されます）。
+- **全経路消費検査（`E1012`）**: 消費必須型の変数・引数・一時値は、`own` 引数へのムーブ、関数からの返却、別の複合値への組み込み、または所有値のパターン分解によって全経路で消費する必要があります。未消費のままスコープ終端や早期脱出へ到達した場合、`let _ = ...` やワイルドカード破棄、未消費変数への再代入、0 回実行され得るループ内のみでの消費は `E1012`（`must_consume_value_dropped`）となります。コンパイル時検査のみで完結するため、実行時のタグ・ドロップフラグ・ヒープ確保のオーバーヘッドは一切発生しません。
 
 ## 関連項目
 

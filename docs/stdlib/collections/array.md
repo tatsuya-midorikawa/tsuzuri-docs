@@ -369,7 +369,7 @@ $"updated={items} folded={folded}"
 
 ## 公開関数一覧
 
-以下の表は `std/Array.tz` の全156公開関数に加え、コンパイラ組み込み関数（`Array.at_mut`、`Array.try_at_mut`、`Array.try_as_fixed`、`Array.try_as_fixed_mut`、`Array.sub_fixed`、`Array.sub_fixed_mut`、`Array.update`、`Array.swap`、`Array.write`、`Array.swap_in`、`Array.split_at_mut`、`Array.prefetch_read`、`Array.prefetch_write`、`Array.concat`、`Array.to_list`、`FixedArray.init`、および `_owned` 入口）を機能別に網羅しています。
+以下の表は `std/Array.tz` の全156公開関数に加え、コンパイラ組み込み関数（`Array.at_mut`、`Array.try_at_mut`、`Array.try_as_fixed`、`Array.try_as_fixed_mut`、`Array.sub_fixed`、`Array.sub_fixed_mut`、`Array.update`、`Array.swap`、`Array.write`、`Array.replace_in`、`Array.try_replace_in`、`Array.swap_in`、`Array.split_at_mut`、`Array.prefetch_read`、`Array.prefetch_write`、`Array.concat`、`Array.to_list`、`FixedArray.init`、および `_owned` 入口）を機能別に網羅しています。
 
 ### 長さ・要素取得
 
@@ -566,6 +566,8 @@ $"updated={items} folded={folded}"
 | `Array.swap` | `i64 -> i64 -> ['a] -> ['a]` | 所有配列の2位置の要素を入れ替えた配列を返す（組み込み） |
 | `Array.set` | `own i64 -> own 'a -> ref mut ['a..] -> unit` | 排他スライスの指定位置を上書きする（`Array.write` と同一） |
 | `Array.write` | `i64 -> 'a -> ref mut ['a..] -> unit` | 排他スライスの指定位置を上書きする（組み込み） |
+| `Array.replace_in` | `own i64 -> own 'a -> ref mut ['a..] -> 'a` | 排他スライスの指定位置を新値で置換し旧所有値をゼロ確保で返す（非 `Copy` 対応、範囲外はトラップ。組み込み） |
+| `Array.try_replace_in` | `own i64 -> own 'a -> ref mut ['a..] -> Result<'a, 'a>` | 範囲内なら置換して `Result.Ok old` を返し、範囲外ならスライスを変更せず入力値を `Result.Error value` で返す（`@no_trap`、非 `Copy` 対応。組み込み） |
 | `Array.fill` | `Copy<'a> => own i64 -> own i64 -> own 'a -> ref mut ['a..] -> unit` | 排他スライスの `start` から `count` 個を同値で埋める |
 | `Array.blit` | `Copy<'a> => own i64 -> own i64 -> own i64 -> ref ['a] -> ref mut ['a..] -> unit` | `source` の部分範囲を排他スライスへコピーする |
 | `Array.copy_within` | `Copy<'a> => own i64 -> own i64 -> own i64 -> ref mut ['a..] -> unit` | 排他スライスの部分範囲を同じスライス内へコピーする（範囲は重なってよい。`memmove` と同じ意味） |
@@ -589,7 +591,7 @@ $"updated={items} folded={folded}"
 
 ## 計算量
 
-以下の表は `std/Array.tz` の構造化タグ `@complexity` から自動生成された各関数の時間計算量です。`n` は主入力の要素数、`m` は副入力の要素数、`k` は出力要素数（または指定個数）を表し、コールバック・比較・ハッシュ・1要素コピーを $O(1)$ として換算しています。また構文・組み込み操作の `xs[i]`、`xs.length`、`ref xs[a..<b]`、`ref mut xs[i]`、`Array.at_mut`、`Array.try_at_mut`、`Array.try_as_fixed`、`Array.try_as_fixed_mut`、`Array.sub_fixed`、`Array.sub_fixed_mut`、`Array.write`、`Array.swap_in`、`Array.split_at_mut`、`Array.prefetch_read`、`Array.prefetch_write` はいずれも $O(1)$、`Array.concat`・`Array.to_list` は $O(k)$ / $O(n)$ です。
+以下の表は `std/Array.tz` の構造化タグ `@complexity` から自動生成された各関数の時間計算量です。`n` は主入力の要素数、`m` は副入力の要素数、`k` は出力要素数（または指定個数）を表し、コールバック・比較・ハッシュ・1要素コピーを $O(1)$ として換算しています。また構文・組み込み操作の `xs[i]`、`xs.length`、`ref xs[a..<b]`、`ref mut xs[i]`、`Array.at_mut`、`Array.try_at_mut`、`Array.try_as_fixed`、`Array.try_as_fixed_mut`、`Array.sub_fixed`、`Array.sub_fixed_mut`、`Array.write`、`Array.replace_in`、`Array.try_replace_in`、`Array.swap_in`、`Array.split_at_mut`、`Array.prefetch_read`、`Array.prefetch_write` はいずれも $O(1)$、`Array.concat`・`Array.to_list` は $O(k)$ / $O(n)$ です。
 
 <!-- generated:complexity:Array -->
 | 関数 | 計算量 | 導入版 | 関連 |

@@ -4,7 +4,7 @@
 
 ## 要点
 
-- `tzroutine { ... }` の本体は `unit` 型を返す通常のブロックであり、`let!` / `do!` による IO アクションも直接実行できる。
+- `tzroutine { ... }` の本体は `unit` 型を返す通常のブロックであり、直接実行の `io def` 呼び出しや、`let!` / `do!` による遅延 `IO` アクションの実行ができる。
 - `main`・`export def` の各呼び出し・`test`・`bench` の実行境界は、その内部で起動されたすべての tzroutine（孫以降を含む）が完了するまで終了しない（構造化境界待機）。
 - 外側の変数を捕捉する際、非 `Copy` 値はムーブされ、`Copy` 値は複製される。捕捉するすべての型は `Send` 境界を満たす所有値でなければならず、`Rc<T>` や借用（`ref T`）の捕捉は `E1013` で拒否される。
 - ネイティブでは静的コールグラフ解析に基づいて 3 階層のサイズクラス別スタックプール（`Class 0 = 48 KiB`、`Class 1 = 128 KiB`、`Class 2 = 1 MiB` 既定）からスタックが割り当てられ、約 10 ms ごとの協調検査点とシグナル（macOS / Linux 実行ファイル）によるプリエンプション、および netpoller による非ブロッキングソケット待機が行われる。
@@ -163,7 +163,7 @@ match ErrGroup.wait eg with
 | `Task.parallel_results` / `Async.all_results` | [`ErrGroup.go`](../stdlib/sync/errgroup.md) + `ErrGroup.wait`（入力添字順のエラーが必要な場合は `Parallel.init` で `Result` 配列を生成して走査） |
 | `Async.all` | ジョブごとに `tzroutine` を起動し、`WaitGroup` + `Arc<Mutex<[T]>>` または `Channel<T>` で回収 |
 | `Async.sleep ms` / `Async.now ()` / `Async.yield ()` | `Time.sleep (ms * Time.millisecond())`（ナノ秒単位に注意） / `Time.mono ()` / `Routine.yield ()` |
-| `Net.connect_async`・`Net.read_async` 等の 12 関数 | `tzroutine` 内で通常の `Net.connect`・`Net.read` 等を `let!` で呼び出す（netpoller により他 tzroutine を止めずに待機） |
+| `Net.connect_async`・`Net.read_async` 等の 12 関数 | `tzroutine` 内で通常の `Net.connect`・`Net.read` 等を直接呼び出す（netpoller により他 tzroutine を止めずに待機） |
 | タイムアウト付きの `Async` 競合待機 | 対象チャネルと `Time.after`（または `Context.with_timeout` の `Context.done`）を [`select`](select.md) で多重待機 |
 
 ## 関連項目

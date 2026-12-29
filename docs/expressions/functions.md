@@ -1,6 +1,6 @@
 # 関数
 
-Tsuzuri で関数は第一級の値であり、複数引数の関数はすべてカリー化されています。`def` による明快な型シグネチャ宣言、不要な複製とムーブを抑える共有借用既定の引数規約、`-O0` でも保証される末尾再帰最適化、および副作用の不在を静的に検証する純粋関数 `pure def` を備えています。
+Tsuzuri で関数は第一級の値であり、複数引数の関数はすべてカリー化されています。`def` による明快な型シグネチャ宣言、不要な複製とムーブを抑える共有借用既定の引数規約、`-O0` でも保証される末尾再帰最適化、副作用の不在を静的に検証する純粋関数 `pure def`、および外部入出力をサンク確保なしで直接実行しつつ呼び出し境界を静的に強制する直接実行 I/O 関数 `io def` を備えています。
 
 ## 要点
 
@@ -12,6 +12,7 @@ Tsuzuri で関数は第一級の値であり、複数引数の関数はすべて
 - トップレベル関数では `<const N: i64, const B: bool>` によるコンパイル時定数パラメータとターボフィッシュ `関数名::<実引数, ...>` を利用でき、単相化時に定数条件の到達不能枝が除去されます。
 - 再帰は `def rec`（ローカルでは `let rec`）と相互再帰の `and` で明示します。構文上の末尾位置にある `return` なしの呼び出しは自己末尾再帰のループ化や保証された相互末尾呼び出し（`musttail`）の対象になります。
 - `pure def` および純粋関数型 `pure (A -> B)` は、到達可能なすべての呼び出し先に外部副作用がないことをコンパイル時に検査します（違反は `E1029`）。
+- `io def` および I/O 関数型 `io (A -> B)` は、`pure <: 通常 <: io` の 3 段階エフェクト階層において外部入出力を直接実行する関数を表し、許可された I/O 境界外からの直接呼び出しを `E1029` で拒否します。
 
 ## 関数の宣言と呼び出し
 
@@ -77,7 +78,7 @@ judge 30 18
 record ScopeGuard { id: i64 }
 
 instance Drop<ScopeGuard> {
-    fn drop g = do! IO.puts $"drop {g.id}"
+    fn drop g = IO.puts $"drop {g.id}"
 }
 
 def find_multiple_of_ten :: [i64] -> i64 = \values ->
@@ -92,7 +93,7 @@ def find_multiple_of_ten :: [i64] -> i64 = \values ->
 
 def main :: unit -> i32 = \() ->
     let found = find_multiple_of_ten [20, 30]
-    do! IO.puts (str found)
+    IO.puts (str found)
     0
 ```
 
@@ -150,7 +151,7 @@ if via_pipe == via_compose then via_pipe else 0
 
 ## 引数規約（既定借用・own・mut・ref・ref mut）
 
-通常の `def` および `pure def` では、所有権の不要な受け渡しや暗黙のディープコピーを防ぐため、シグネチャの型表記に応じて以下の引数規約が適用されます。
+通常の `def`、`pure def`、および `io def` では、所有権の不要な受け渡しや暗黙のディープコピーを防ぐため、シグネチャの型表記に応じて以下の引数規約が適用されます。
 
 | シグネチャの表記 | 対象となる型 | 受け渡し規約 | 呼び出し側の所有権 | 本体での扱い |
 | --- | --- | --- | --- | --- |
@@ -275,7 +276,7 @@ weighted_sum 10 items
 | 分類 | `pure def` 内で許可される操作 | 禁止される操作（`E1029`） |
 | --- | --- | --- |
 | 状態とメモリ | ローカル `let mut`、新しい配列・文字列の生成 | `Atomic`、`Mutex`、`RwMutex`、`DataChannel`、`Rc` / `Arc` の操作、利用者 `Drop` 型の保持・破棄 |
-| 入出力・乱数・時間 | 未実行の `IO<'a>` 値の構築（`IO.pure` / `IO.map`）、明示シードの `Random.pcg`・`Random.pcg64`・`pcg64_*` 確率分布関数、`RandomTensor` の純粋生成関数 | `IO` の実行、ファイル・OS・ネットワーク・`@trusted` 未指定の `extern`（`@trusted pure` を除く）、`Debug.print`、`Alloc` カウンタ観測、時計・OS 乱数 |
+| 入出力・乱数・時間 | 未実行の `IO<'a>` 値の構築（`IO { ... }`・`IO.pure` / `IO.map`）、明示シードの `Random.pcg`・`Random.pcg64`・`pcg64_*` 確率分布関数、`RandomTensor` の純粋生成関数 | `io def` / `io (...)` の直接呼び出し、`IO` の実行、ファイル・OS・ネットワーク・`@trusted` 未指定の `extern`（`@trusted pure` を除く）、`Debug.print`、`Alloc` カウンタ観測、時計・OS 乱数 |
 | 並行処理・動的呼び出し | 純粋なコールバックのみを用いた `Parallel.*` | `tzroutine { ... }`、`Routine.*`、`Time.after_func`、`Gpu.*`、`dyn` の構築と呼び出し、オペークな通常関数値 `A -> B` の呼び出し |
 
 ### 純粋関数型 pure (A -> B) とカリー化段階
@@ -299,6 +300,65 @@ apply_twice add_ten 22
 
 > [!NOTE]
 > `pure` は「外部への副作用がないこと」を保証するコントラクトであり、「トラップしないこと」や「必ず停止すること」を意味するものではありません。ゼロ除算や境界外アクセスは通常どおりトラップします。ヒープ確保の不在・論理トラップの不在・停止性まで静的に検証したい場合は、[コントラクトと属性](./contracts-and-attributes.md)で解説する `@no_alloc`・`@no_trap`・`@terminates` や `tsuzuri prove` を併用します。
+
+## 直接実行 I/O 関数（io def と io (A -> B)）
+
+`io def` は、`pure def` と対称な文脈修飾子として外部入出力を直接実行する関数を宣言します。`io` は予約語ではないため、`def`・`and`・`instance` 内 `fn`・関数型 `(` の直前以外の位置では、変数名・フィールド名・関数名としてそのまま使用できます。
+
+- **宣言と属性**: `[private] [export] io def [rec] name :: ...`、相互再帰の `and io name :: ...`（省略時は先頭宣言の修飾を継承）、型クラスの `io def method :: ...`、インスタンスの `io fn method ...`、および `@cpu`・`@no_alloc`・`@requires` / `@ensures` などの属性付き宣言を受理します。`pure` と `io` を同じ関数宣言・メソッド・関数型へ同時に指定すると構文エラー **`E0002`**（`conflicting_function_effect_modifiers`）になります。
+- **ゼロコストの実行時表現**: `io def` の実行時表現と ABI は通常の `def` と同一です。遅延 `IO<T>` クロージャ（サンク）を確保しないため、`ref`・`ref mut`・`Drop` 引数、`@no_alloc`、および末尾呼び出し最適化と制限なく併用できます。
+
+### 3 段階エフェクト階層と関数型 `io (A -> B)`
+
+Tsuzuri の関数型は **`pure <: 通常（修飾なし） <: io`** の 3 段階エフェクト階層を持ちます。関数型に対して `io (A -> B)` と記述できます（非関数型への `io (i64)` などは **`E1029`** `io_on_non_function_type` で拒否されます）。
+
+- **関数値の単方向弱め**: 関数値・関数参照・高階関数引数では、より強い保証を持つ関数を広い水準へ単方向に渡せます（`pure (A -> B)` → `(A -> B)` → `io (A -> B)`）。逆に `io (A -> B)` を通常の `A -> B` や `pure (A -> B)` が期待される位置へ渡す操作（`Parallel.*` へのコールバック渡しを含む）は型エラーまたは `E1029` で拒否されます。
+- **高階関数の変性**: コールバック引数（反変位置）では `pure (A -> B)` → `(A -> B)` → `io (A -> B)` への緩和がより多くの関数値を受け入れられ、戻り値の関数型（共変位置）では `io (A -> B)` → `(A -> B)` → `pure (A -> B)` への厳格化がより多くの呼び出し元へ渡せます。
+- **カリー化段階**: `pure def` と同じ段階境界を持ち、`io def f :: A -> B -> C` に第 1 引数だけを適用した `f a` は未実行のまま `io (B -> C)` 型の値になります。
+
+### 呼び出し許可境界と遅延 `IO { ... }` ブロック
+
+`io def` 関数、`io (...)` 関数値、および `io fn` インスタンスを直接呼び出せるのは、以下の I/O 許可境界の内側だけです。
+
+| 許可される境界 | 説明 |
+| --- | --- |
+| `io def` / `io fn` 本体、`io (...)` ラムダ本体 | 明示的に I/O 実行が許可された関数およびラムダ |
+| エントリーポイント | `pure` でない `def main` と `Main.tz` のトップレベル式 |
+| `tzroutine { ... }` 本体 | 軽量並行実行単位の本体（および I/O 許可境界から起動する `Routine.scope` / `Job.spawn` クロージャ） |
+| `IO { ... }` ブロック本体 | 遅延サンク化境界。内部で `io def` を呼び出しても構築時点では実行されず、通常の `def` や `pure def` からも未実行の `IO<T>` 値を安全に構築して返却できる |
+| `test` / `bench` 本体 | 単体テストおよびベンチマーク宣言の本体 |
+| `Drop.drop` 本体 | `instance Drop<T>` のデストラクタ本体（`pure def` での `Drop` 禁止は維持される） |
+
+`main` を除く通常の `def` や `pure def` から `io def` / `io (...)` を直接呼び出すと、コンパイルエラー **`E1029`**（`io_call_requires_io_def`）になります。
+
+- **型クラスメソッドのエフェクト多相**: `pure def` メソッドは `io fn` インスタンスを拒否し、`io def` メソッドは `pure fn`・`fn`・`io fn` を受理します。修飾なしの `def` メソッドも `io fn` インスタンスを受理し、そのメソッドを呼ぶジェネリック関数は通常インスタンスでの具体化時は通常関数のまま保たれ、`io fn` インスタンスで具体化された場合のみ非 `io` 呼び出し元から `E1029` で拒否されます（`io fn` インスタンスを非 `io` の `dyn` 型へ消去する変換も `E1029` です）。
+
+```tsuzuri run=pure%3A20%0Aio%3A22%0Adeferred%3A42
+pure def double :: i64 -> i64 = \x -> x * 2
+
+io def run_with_callback :: io (i64 -> i64) -> i64 -> i64 = \step x ->
+    step x
+
+io def log_and_add :: i64 -> i64 = \x ->
+    let next = x + 2
+    IO.puts $"io:{next}"
+    next
+
+pure def make_deferred :: i64 -> IO<unit> = \total ->
+    IO {
+        IO.puts $"deferred:{total}"
+    }
+
+def main :: unit -> i32 = \() ->
+    let a = run_with_callback double 10
+    IO.puts $"pure:{a}"
+    let b = run_with_callback log_and_add a
+    let action = make_deferred (a + b)
+    do! action
+    0
+```
+
+未実行の入出力アクションをデータ構造に保持・合成したい場合のみ `IO { ... }` で `IO<T>` を構築し、通常の逐次 I/O には直接実行の `io def` を使用してください。
 
 ## 関連項目
 

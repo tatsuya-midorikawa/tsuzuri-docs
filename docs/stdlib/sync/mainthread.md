@@ -29,9 +29,8 @@ extern "CFRunLoopRun" def cf_run_loop_run :: unit -> unit
 @trusted
 extern "CFRunLoopStop" def cf_run_loop_stop :: i64 -> unit
 
-def report :: string -> unit = \label ->
-    do! IO.puts $"{label}: {MainThread.is_current ()}"
-    ()
+io def report :: string -> unit = \label ->
+    IO.puts $"{label}: {MainThread.is_current ()}"
 
 def main :: unit -> i32 = \() ->
     tzroutine {

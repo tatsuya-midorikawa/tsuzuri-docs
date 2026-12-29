@@ -7,7 +7,7 @@
 ## 要点
 
 - `BumpArena` は非 `Copy`・非 `Capture`・`Drop` 実装付きのオペークな標準レコードであり、直接構築・フィールド参照・分解・更新構文および内部プリミティブ `BumpArena.__*` の直接呼び出しは `E1022` で拒否されます。公開 ABI での使用（エクスポート不可、`E1008`）や `const` 初期化（`E1026`）も不可です。
-- 確保関数（`alloc_bytes`・`copy_slice`・`init_slice`・`fill_slice`・`alloc`）は共有借用 `ref {r} BumpArena` を受け取り、返却するスライスまたは参照の寿命をリージョン `{r}` のみに束縛します。容量拡張時に既存チャンクを `realloc` 移動せず新規チャンクを連結するため、確保済みのポインタは `reset` または破棄まで不動です。
+- 確保関数（`alloc_bytes`・`alloc_records`・`copy_slice`・`init_slice`・`fill_slice`・`alloc`）は共有借用 `ref {r} BumpArena` を受け取り、返却するスライスまたは参照の寿命をリージョン `{r}` のみに束縛します。容量拡張時に既存チャンクを `realloc` 移動せず新規チャンクを連結するため、確保済みのポインタは `reset` または破棄まで不動です。
 - `BumpArena.reset` は排他借用 `ref mut BumpArena` を要求するため、アリーナから切り出したスライスや参照（それらを保持する借用ビューレコードを含む）が 1 つでも生存している間の `reset` やムーブはコンパイルエラー `E1014` で阻止されます。また、アリーナのスコープ外へスライスや参照を持ち出すと `E1013` となります。
 - 個別のデストラクタ走査を排して真の $O(1)$ `reset`・一括解放と `{r}` リージョン健全性を保証するため、`copy_slice`・`init_slice`・`fill_slice`・`alloc` の要素型は `Drop` 不要かつ借用を保持しない**フラット `Copy` 型**に限定されます（違反時は `E1005`）。
 - `BumpArena.reset` は確保済みチャンク連結リストを解放せずカーソルを先頭へ巻き戻すため、ウォームアップ後または `with_cap` 事前確保後のバッチ反復では追加の OS ヒープ確保 0 回で再利用できます。
@@ -173,9 +173,9 @@ tzroutine {
 Maybe.or 0 (Channel.recv ch)
 ```
 
-## API リファレンス（全 10 関数）
+## API リファレンス（全 11 関数）
 
-`std::BumpArena` モジュールの全 10 公開関数の一覧です（スライス要素数を $n$ とします）。
+`std::BumpArena` モジュールの全 11 公開関数の一覧です（スライス要素数を $n$ とします）。
 
 ### 生成と状態取得・リセット
 
@@ -192,6 +192,7 @@ Maybe.or 0 (Channel.recv ch)
 | 関数 | 型シグネチャ | 計算量 | 説明 |
 | --- | --- | --- | --- |
 | `BumpArena.alloc_bytes` | `{r} :: own i64 -> ref {r} BumpArena -> ref {r} [ubyte]` | 償却 $O(1)$ | `count` バイトの 0 初期化バイトスライスを確保する（負数はトラップ、`0` は空スライス） |
+| `BumpArena.alloc_records` | `{r} :: PlainBytes<'a> => own i64 -> ref {r} BumpArena -> ref mut {r} ['a..]` | 償却 $O(1)$ | `count` 個のアラインメント済み・0 初期化 `PlainBytes` 要素の排他スライスを確保する（負数・乗算オーバーフローはトラップ。同一 `ref arena` から切り出した複数スライスを同時に書き換え可能） |
 | `BumpArena.copy_slice` | `{r} :: Copy<'a> => ref ['a] -> ref {r} BumpArena -> ref {r} ['a]` | $O(n)$ | フラット `Copy` 要素スライス `source` を複製し、`arena` のみに寿命を束縛したスライスを返す |
 | `BumpArena.init_slice` | `{r} :: Copy<'a> => own i64 -> own (i64 -> 'a) -> ref {r} BumpArena -> ref {r} ['a]` | $O(n)$ | `count` 個のフラット `Copy` 要素を確保し、添字 `i` を `init i` で初期化する（負数はトラップ、`0` では `init` 未呼出） |
 | `BumpArena.fill_slice` | `{r} :: Copy<'a> => own i64 -> own 'a -> ref {r} BumpArena -> ref {r} ['a]` | $O(n)$ | フラット `Copy` 値 `value` を `count` 個並べたスライスを確保する（負数はトラップ） |
@@ -204,14 +205,14 @@ Maybe.or 0 (Channel.recv ch)
 
 ### 内部共有状態（`Effect::Rc`）と `pure def`
 
-共有参照 `ref BumpArena` を受け取る 7 関数（`alloc_bytes`・`copy_slice`・`init_slice`・`fill_slice`・`alloc`・`used`・`cap`）は、共有借用経由で内部のカーソルや容量状態を変更・観測するため、効果解析では内部共有状態効果（`Effect::Rc`）が付与されます。`Effect::Rc` は `pure def` で禁止される効果に含まれるため、これらの呼び出しは `pure def` 内で `E1029` となります。また、`BumpArena` 自体がユーザー `Drop` を持つため、`pure def` 内で `BumpArena.empty()` や `BumpArena.with_cap` により値を保持することも `E1029` で拒否されます。
+共有参照 `ref BumpArena` を受け取る 8 関数（`alloc_bytes`・`alloc_records`・`copy_slice`・`init_slice`・`fill_slice`・`alloc`・`used`・`cap`）は、共有借用経由で内部のカーソルや容量状態を変更・観測するため、効果解析では内部共有状態効果（`Effect::Rc`）が付与されます。`Effect::Rc` は `pure def` で禁止される効果に含まれるため、これらの呼び出しは `pure def` 内で `E1029` となります。また、`BumpArena` 自体がユーザー `Drop` を持つため、`pure def` 内で `BumpArena.empty()` や `BumpArena.with_cap` により値を保持することも `E1029` で拒否されます。
 
 | 関数群 | `@no_alloc` | `@no_copy` | `@no_trap` | `pure def` | 備考 |
 | --- | --- | --- | --- | --- | --- |
 | `used`・`cap` | 可 | 可 | 可 | 不可（`E1029`） | `Effect::Rc` のみ |
 | `reset` | 可 | 可 | 可 | 不可（`ref mut` 引数） | チャンク再利用のみで確保・トラップなし |
 | `copy_slice`・`alloc` | 不可 | 可 | 可 | 不可（`E1029`） | `Effect::Rc` + チャンク拡張時に確保 |
-| `alloc_bytes`・`fill_slice`・`init_slice` | 不可 | – | 不可 | 不可（`E1029`） | 負数カウントでトラップ（`init_slice` はコールバック効果も継承） |
+| `alloc_bytes`・`alloc_records`・`fill_slice`・`init_slice` | 不可 | – | 不可 | 不可（`E1029`） | 負数カウント・乗算オーバーフローでトラップ（`init_slice` はコールバック効果も継承） |
 | `empty`・`with_cap` | 不可 | – | 不可 | 不可（`E1029`） | 状態ブロック・チャンク確保および負数容量でトラップ |
 
 なお、`BumpArena` はユーザー定義 `Drop` を実装しているため、`BumpArena` 操作を含む関数は保守的な停止性検査により `@terminates` の対象外となります（`E1031`）。

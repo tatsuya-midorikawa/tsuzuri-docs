@@ -25,7 +25,7 @@ Tsuzuri の通常の関数値（`'a -> 'b`）は `Copy` 型クラスを満たし
 
 ## `Owned.function` と `Owned.call` の基本
 
-`Owned.function` に 1 引数のラムダ式（または借用を持たない関数）を直接渡して `Owned.Function<'a, 'b>` を生成し、`Owned.call (ref f) arg` で呼び出します。`Owned.call` は第1引数を共有借用で受け取るため、所有クロージャを消費せずに複数回呼び出せます。
+`Owned.function` に 1〜8 引数のラムダ式（または借用を持たない関数）を直接渡して `Owned.Function<'a, 'b>` を生成し、`Owned.call (ref f) arg`（複数引数時は `Owned.call (ref f) a1 ... an` またはタプル `Owned.call (ref f) (a1, ..., an)`）で呼び出します。`Owned.call` は第1引数を共有借用で受け取るため、所有クロージャを消費せずに複数回呼び出せます。
 
 ```tsuzuri run=first%3D41%20second%3D45
 record Ticket { base: i64 }
@@ -66,13 +66,13 @@ thunk ()
 record Guard { id: i64 }
 
 instance Drop<Guard> {
-    fn drop g = do! IO.puts $"closing {g.id}"
+    fn drop g = IO.puts $"closing {g.id}"
 }
 
 def main :: unit -> i32 = \() ->
     let g = Guard { id: 3 }
     Owned.drop g
-    do! IO.puts "after drop"
+    IO.puts "after drop"
     0
 ```
 
@@ -82,9 +82,21 @@ def main :: unit -> i32 = \() ->
 
 `Owned.Function` のメモリ安全性を保証するため、コンパイラは次の規則を検査します。
 
-### 1. 直接適用と 1 引数ラムダ
+### 1. 直接適用と 1〜8 引数ラムダのタプル脱糖
 
-`Owned.function` は `Owned.function (\x -> ...)` または `(\x -> ...) |> Owned.function` のように引数へ直接適用する必要があります。`let wrap = Owned.function` のように関数値として取り出すことはできません（`E1013`）。また、ラムダ式のパラメータは 1 つに限られ、複数パラメータ `\x y -> ...` を渡すと `E1006` になります。複数値を渡す場合はタプル `(x, y)` を受け取ります。
+`Owned.function` は `Owned.function (\x -> ...)` または `(\x -> ...) |> Owned.function` のように引数へ直接適用する必要があります。`let wrap = Owned.function` のように関数値として取り出すことはできません（`E1013`）。インラインラムダは 1〜8 引数まで記述でき（0 引数または 9 引数以上は `E1006`）、2〜8 引数のラムダ `Owned.function (\p1 ... pn -> body)` は 1 引数のタプル受けラムダ `\(p1, ..., pn) -> body` へ脱糖され、型は `Owned.Function<(T1 * ... * Tn), R>` となります。`Owned.call (ref f) a1 ... an` のように全引数を直接渡した呼び出しは `Owned.call (ref f) (a1, ..., an)` と同等に評価・所有権検査され、戻り値は `f` を借用しません（引数が `1 < k < n` 個の部分適用は `E1006` で拒否されます）。
+
+```tsuzuri run=15
+record Scale { factor: i64 }
+
+instance Drop<Scale> {
+    fn drop _s = ()
+}
+
+let s = Scale { factor: 3 }
+let mul_add = Owned.function (\a b -> a * s.factor + b)
+Owned.call (ref mul_add) 4 3
+```
 
 ### 2. 本体からの捕捉値ムーブ禁止
 
@@ -127,8 +139,8 @@ run_twice (Owned.function (\() -> $"{ref prefix}"))
 | 名前 | 種別 / 型シグネチャ | 説明 |
 | --- | --- | --- |
 | `Owned.Function<'a, 'b>` | 型（オペークレコード、非 `Copy`） | 所有値を捕捉できる 1 引数関数型。破棄時に捕捉値を 1 回解放する |
-| `Owned.function` | `('a -> 'b) -> Owned.Function<'a, 'b>` | 借用を持たない 1 引数ラムダまたは関数から所有クロージャを生成する（直接適用必須） |
-| `Owned.call` | `ref Owned.Function<'a, 'b> -> 'a -> 'b` | 共有借用を通じて所有クロージャを呼び出す |
+| `Owned.function` | `('a -> 'b) -> Owned.Function<'a, 'b>`（2〜8 引数ラムダは `Owned.Function<(T1 * ... * Tn), R>` へ脱糖） | 借用を持たない 1〜8 引数ラムダまたは関数から所有クロージャを生成する（直接適用必須） |
+| `Owned.call` | `ref Owned.Function<'a, 'b> -> 'a -> 'b`（タプル引数は多引数直接適用 `Owned.call (ref f) a1 ... an` 可） | 共有借用を通じて所有クロージャを呼び出す |
 | `Owned.drop` | `'a -> unit` | 任意の所有値をその場で消費し、デストラクタを即時実行する |
 
 ## 関連項目

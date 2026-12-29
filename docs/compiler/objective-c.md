@@ -287,7 +287,7 @@ def main :: unit -> i32 = \() ->
     match TzThrower.boom (ref thrower) with
     | Ok () -> 1
     | Error e ->
-        do! IO.puts $"{ObjC.exc_name (ref e)}: {ObjC.exc_reason (ref e)}"
+        IO.puts $"{ObjC.exc_name (ref e)}: {ObjC.exc_reason (ref e)}"
         0
 ```
 

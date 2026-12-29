@@ -40,7 +40,7 @@ Maybe<(i64 | string)>           // ジェネリック型引数内の匿名共用
 | `(i64 \| i64)`、`type M = f64` での `(M \| f64)`、`((i64 \| string) \| i64)` | `E1041` | 同一の型が複数回出現している（`anonymous_union_duplicate_member`） |
 | `('a \| i64)`、`('f<'a> \| i64)` | `E1041` | 先頭が型変数であり具体化後に他要素と衝突し得る（`anonymous_union_type_variable`） |
 | `(Maybe<'a> \| Maybe<i64>)`、`((i64 -> 'r) \| (i64 -> i64 -> i64))` | `E1041` | 型引数によって同一型になり区別できない（`anonymous_union_indistinct_members`） |
-| `((i64 -> i64) \| pure (i64 -> i64))` | `E1041` | 純粋関数値は非純粋関数型にも適合するため純粋性だけでは要素を選べない |
+| `((i64 -> i64) \| pure (i64 -> i64))`、`((i64 -> i64) \| io (i64 -> i64))`、`((pure (i64 -> i64)) \| io (i64 -> i64))` | `E1041` | 関数型のエフェクト水準（`pure`・修飾なし・`io`）は単方向へ弱められるため、エフェクト水準だけでは要素を区別できない（`anonymous_union_indistinct_members`） |
 | `(ref string \| i64)`、`(Maybe<ref string> \| i64)` | `E1013` | 要素の型表記に直接借用が含まれている（`anonymous_union_borrowed_member`） |
 | 展開後の要素数が 33 個以上 | `E1017` | 要素数上限（最大 32 個）の超過（`anonymous_union_member_limit`） |
 

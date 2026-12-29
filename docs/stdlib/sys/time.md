@@ -1,38 +1,38 @@
 # Time
 
-`Time` は、単調増加クロック（モノトニッククロック）・システムウォールクロック（UNIX 時刻）・スリープの `IO` アクションと、`tzroutine` スケジューラと連携するタイマー・時間単位組み込み関数を提供する標準モジュールです。
+`Time` は、単調増加クロック（モノトニッククロック）・システムウォールクロック（UNIX 時刻）・スリープを行う直接実行 `io def` 関数と、`tzroutine` スケジューラと連携するタイマー・時間単位組み込み関数を提供する標準モジュールです。
 
-時計の読み取りやタイマー・スリープにはパッケージ権限 `time` が必要であり、いずれも `os` 効果を持つため `pure def` からは呼び出せません。手動で停止・リセットできるタイマーハンドルについては [`Timer` と `Ticker`](../sync/timer.md) も併せて参照してください。
+時計の読み取りやタイマー・スリープにはパッケージ権限 `time` が必要であり、いずれも副作用を持つため `pure def` からは呼び出せません（`Time.mono`・`Time.unix`・`Time.msleep` は `io def` のため、通常の非 `io` 関数からの直接呼び出しも `E1029` となります）。手動で停止・リセットできるタイマーハンドルについては [`Timer` と `Ticker`](../sync/timer.md) も併せて参照してください。
 
 ## 要点
 
 - 経過時間の計測には決して逆行しない `Time.mono ()` の差分を用い、現在日時の取得には `Time.unix ()` を用います。
-- `Time.mono`・`Time.unix`・`Time.msleep` は `std/Time.tz` で定義された遅延 `IO<Result<..., Os.Error>>` アクションです。
+- `Time.mono`・`Time.unix`・`Time.msleep` は `std/Time.tz` で定義された直接実行の `io def` 関数であり、`Result<..., Os.Error>` を直接返します（未実行のアクションとして保持したい場合は `IO { ... }` ブロックで包みます）。
 - `Time.sleep`・`Time.after`・`Time.tick`・`Time.after_func` および時間単位関数（`Time.millisecond()` など）はコンパイラ組み込みであり、呼び出した時点で直接動作します。
 - `tzroutine` の内部では `Time.sleep` と `Time.msleep` のどちらも OS スレッドをブロックせず、呼び出した tzroutine のみを待機させます。
 - `main`・`export`・`test`・`bench` の終了境界では、未発火のタイマーを待たずに停止・解放します。
 
 ## モノトニッククロックとシステムクロックによる計測
 
-- **`Time.mono ()`**: 任意の未規定な起点から単調増加するナノ秒を返します。NTP 補正やシステム時刻の手動変更で逆行しないため、処理時間やタイムアウトの計測には必ず 2 回の読み取り値の差（`after - before`）を使用します。`IO` アクションは構築時ではなく `let!` で実行した瞬間の時刻を読むため、計測対象の前後それぞれで `let!` を実行します。
+- **`Time.mono ()`**: 任意の未規定な起点から単調増加するナノ秒を返します。NTP 補正やシステム時刻の手動変更で逆行しないため、処理時間やタイムアウトの計測には必ず 2 回の読み取り値の差（`after - before`）を使用します。
 - **`Time.unix ()`**: `1970-01-01T00:00:00Z`（UNIX エポック）からの経過ナノ秒を返します。システムクロックの変更により値が前後しうるウォールクロックであり、`i64` の表現範囲を超える時刻および `-9223372036854775808` ナノ秒ちょうど（`1677-09-21T00:12:43.145224192Z`）では `Os.ErrorKind.Other` エラーとなります（[`File.Metadata`](./file.md) の `modified_ns` が範囲外を飽和丸めするのとは異なります）。
 - **`Time.msleep ms`**: 指定ミリ秒以上待機します。`0` は待機せず即座に `Ok ()` を返し、負の値は `InvalidInput` エラーを返します。
 
 ```tsuzuri run=true%0Aslept-zero%0Atrue%0Ainvalid%20input
 def main :: unit -> i32 = \() ->
-    let! before = Time.mono ()
-    let! slept = Time.msleep 0
-    let! after = Time.mono ()
-    let! wall = Time.unix ()
-    let! negative = Time.msleep (-1)
-    do! IO.puts (match (before, after) with
+    let before = Time.mono ()
+    let slept = Time.msleep 0
+    let after = Time.mono ()
+    let wall = Time.unix ()
+    let negative = Time.msleep (-1)
+    IO.puts (match (before, after) with
         | (Result.Ok t0, Result.Ok t1) -> $"{t1 - t0 >= 0}"
         | _ -> "clock-error")
-    do! IO.puts (if Result.is_ok (ref slept) then "slept-zero" else "failed")
-    do! IO.puts (match wall with
+    IO.puts (if Result.is_ok (ref slept) then "slept-zero" else "failed")
+    IO.puts (match wall with
         | Result.Ok ns -> $"{ns > 0}"
         | Result.Error _ -> "wall-error")
-    do! IO.puts (match negative with
+    IO.puts (match negative with
         | Result.Ok _ -> "unexpected"
         | Result.Error error -> Os.message error)
     0
@@ -70,19 +70,19 @@ def main :: unit -> i32 = \() ->
         select
         | recv _ from idle -> "received"
         | recv _ from deadline -> "timeout"
-    do! IO.puts outcome
+    IO.puts outcome
 
     let ticks = Time.tick (2 * Time.millisecond())
     let first = Channel.recv ticks
     let second = Channel.recv ticks
-    do! IO.puts (match (first, second) with
+    IO.puts (match (first, second) with
         | (Maybe.Some t0, Maybe.Some t1) -> $"{t1 > t0}"
         | _ -> "false")
 
     let done: Channel<i64> = Channel.make 1
     let notify = Channel.share done
     let _timer = Time.after_func (5 * Time.millisecond()) (Owned.function (\() -> Channel.send notify 1))
-    do! IO.puts (match Channel.recv done with
+    IO.puts (match Channel.recv done with
         | Maybe.Some _ -> "called"
         | Maybe.None -> "missed")
     0
@@ -101,13 +101,13 @@ def main :: unit -> i32 = \() ->
 
 ## 公開 API
 
-### 標準ライブラリ関数（`std/Time.tz`、3 関数）
+### 標準ライブラリ関数（`std/Time.tz`、3 関数、`io def`）
 
 | 関数 | シグネチャ | 説明 |
 | --- | --- | --- |
-| `Time.mono` | `own unit -> IO<Result<i64, Os.Error>>` | 逆行しない単調増加クロックのナノ秒を取得（差分計測用） |
-| `Time.unix` | `own unit -> IO<Result<i64, Os.Error>>` | `1970-01-01T00:00:00Z` からの経過ナノ秒を取得（範囲外は `Other`） |
-| `Time.msleep` | `own i64 -> IO<Result<unit, Os.Error>>` | 指定ミリ秒以上待機（`0` は即復帰、負値は `InvalidInput`） |
+| `Time.mono` | `own unit -> Result<i64, Os.Error>` | 逆行しない単調増加クロックのナノ秒を取得（差分計測用） |
+| `Time.unix` | `own unit -> Result<i64, Os.Error>` | `1970-01-01T00:00:00Z` からの経過ナノ秒を取得（範囲外は `Other`） |
+| `Time.msleep` | `own i64 -> Result<unit, Os.Error>` | 指定ミリ秒以上待機（`0` は即復帰、負値は `InvalidInput`） |
 
 ### コンパイラ組み込み（タイマー・時間単位、10 関数）
 

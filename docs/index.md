@@ -46,7 +46,7 @@
 
 - [束縛と値](./expressions/bindings-and-values.md) — 不変束縛 `let`、可変束縛 `let mut`、コンパイル時定数 `const` と `const def`
 - [演算子と式](./expressions/operators.md) — 算術・比較・論理・ビット・パイプライン `|>`・関数合成 `>>` / `<<` と参照オペランド
-- [関数定義とカリー化](./expressions/functions.md) — `def` シグネチャ、カリー化と部分適用、純粋関数 `pure def`、再帰 `rec` / `and` と末尾呼び出し
+- [関数定義とカリー化](./expressions/functions.md) — `def` シグネチャ、カリー化と部分適用、純粋関数 `pure def`、直接実行 I/O 関数 `io def`、再帰 `rec` / `and` と末尾呼び出し
 - [ラムダ式とクロージャ](./expressions/lambdas.md) — `\x y -> ...` の構文、外側スコープの環境捕捉規則、クロージャの表現と最適化
 - [コントラクトと属性](./expressions/contracts-and-attributes.md) — 動的コントラクト `@requires`・`@ensures`、静的リファインメントコントラクト `@refines`・`@returns`、エフェクト属性 `@no_alloc` 等、`@newtype`・`@checked`・`@cpu`・`@cfg`・`@trusted`
 - [条件分岐（if 式）](./expressions/conditionals.md) — `if ... then ... else ...`、`elif`、`unit` を返す `else` 省略形、型の統一、分岐予測ヒント `Bool.likely` / `Bool.unlikely`
@@ -187,7 +187,7 @@
 
 ### 入出力・OS・システム・ネットワーク (`docs/stdlib/sys/`)
 
-- [IO](./stdlib/sys/io.md) — 純粋計算と副作用を分離する遅延入出力モナド `IO<'a>` と標準入出力関数
+- [IO](./stdlib/sys/io.md) — 直接実行 `io def` の標準入出力関数と、副作用を値として遅延する `IO<'a>` ビルダー
 - [BufIo と ByteStream](./stdlib/sys/buf-io.md) — `File.Handle`・`Net.TcpStream`・インメモリバッファに共通対応するバッファ付きリーダー `BufReader`・ライター `BufWriter` と `ByteRead` / `ByteWrite` 型クラス
 - [File](./stdlib/sys/file.md) — ファイルのテキスト/バイナリ読み書き、既存バッファ直読み書き（`read_into` / `write_slice`）、5 ホスト共通標準ストリーム（`stdin` / `stdout` / `stderr`）、ストリームハンドル操作
 - [Dir](./stdlib/sys/dir.md) — ディレクトリの作成、一覧走査、再帰削除、存在確認

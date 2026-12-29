@@ -44,12 +44,12 @@ def main :: unit -> i32 = \() ->
     let ok = match restored with
         | Result.Ok p -> p == pkt
         | Result.Error _ -> false
-    do! IO.puts $"{ok}"
+    IO.puts $"{ok}"
 
     let m = encode_json_hex u8"{\"b\": [2, 3], \"a\": 1}"
     let half = encode_json_hex u8"1.5"
     let big = encode_json_hex u8"18446744073709551616"
-    do! IO.puts $"{m} {half} {big}"
+    IO.puts $"{m} {half} {big}"
     0
 ```
 
@@ -88,7 +88,7 @@ def main :: unit -> i32 = \() ->
     let valid: [ubyte] = [162ubyte, 97ubyte, 97ubyte, 1ubyte, 97ubyte, 98ubyte, 130ubyte, 2ubyte, 3ubyte]
     let byte_str: [ubyte] = [64ubyte]
     let truncated: [ubyte] = [130ubyte]
-    do! IO.puts $"{show_decoded valid} | {show_decoded byte_str} | {show_decoded truncated}"
+    IO.puts $"{show_decoded valid} | {show_decoded byte_str} | {show_decoded truncated}"
     0
 ```
 

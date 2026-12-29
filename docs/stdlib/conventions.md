@@ -146,6 +146,14 @@ String.join :: ref string -> ref [string] -> string
 1. **C 標準ライブラリ風の簡潔・非説明的命名**: `printf`・`stat`・`bsearch` のように短く明快な語彙を選び、`calculate_total` や `distance_of` のような冗長な説明句を避けます。
 2. **`Module.fn` の意味重複禁止**: モジュール名によって文脈や対象型がすでに明示されている場合、同じ概念を関数名で繰り返しません（例: `Dir.mkdir` ではなく `Dir.make`、`ByteWriter.write_byte` ではなく `ByteWriter.u8`）。
 
+## 直接実行 `io def` と読み取り引数の共有借用
+
+標準入出力（[`IO.puts`](./sys/io.md)・`IO.gets` 等）および OS・ネットワーク・ファイル I/O API（[`File`](./sys/file.md)・[`Dir`](./sys/dir.md)・[`Env`](./sys/env.md)・[`Process`](./sys/process.md)・[`Time`](./sys/time.md)・[`Random`](./sys/random.md) の OS 乱数関数・[`Net`](./sys/net.md)・[`TensorIO`](./encoding/tensor-io.md)）は、遅延アクション `IO<...>` を返す代わりに直接実行の `io def` として提供されます。これらの関数は、`io def`・`def main`・`tzroutine`・`IO { ... }`・`test`・`bench`・`Drop.drop` の内側でサンク確保なしに直接呼び出せます（通常の `def` や `pure def` からの直接呼び出しは `E1029` で拒否されます）。
+
+あわせて、パス文字列・環境変数名・プロセス引数・書き込みバイト列・コンソール出力値などの読み取り専用引数は、`own` ではなく共有借用（シグネチャ上の `string`・`[ubyte]`・`'a` 等）で受け取ります。これにより、呼び出し元の文字列やバッファを消費・複製せずにそのまま渡せます。引数の順序自体は「対象は最後の引数」の原則と 4 分類の例外に従います（たとえばリソースハンドルを取る `File.write handle bytes` はハンドルが第 1 引数、対象を末尾に置く `TensorIO.save path view` はビューが最後の引数です）。
+
+未実行のアクションをファーストクラスの値として保持・合成したい場合は、`IO { ... }` ブロックで包んで遅延アクション `IO<'a>` を構築します。[`IO.map`](./sys/io.md)・`IO.bind` などの合成関数は、引き続き `IO<'a>` を最後の引数に取ります。
+
 ## ユーザー定義関数への適用
 
 アプリケーションやライブラリの関数を定義する際も、対象を最後の引数に配置すると標準ライブラリの関数とそのまま `|>` や `>>` で組み合わせることができます。

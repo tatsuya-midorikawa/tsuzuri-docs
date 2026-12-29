@@ -35,7 +35,7 @@
 def main :: unit -> i32 = \() ->
     let label = "diagnostic-check"
     Debug.print (ref label)
-    do! IO.puts "stdout-result"
+    IO.puts "stdout-result"
     0
 ```
 
@@ -48,7 +48,7 @@ def main :: unit -> i32 = \() ->
 ```tsuzuri run=150
 def main :: unit -> i32 = \() ->
     let result = (100 + 20) |> Debug.trace |> (\n -> n + 30)
-    do! IO.puts result
+    IO.puts result
     0
 ```
 

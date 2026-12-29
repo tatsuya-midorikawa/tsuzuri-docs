@@ -22,18 +22,18 @@ fn show item =
 
 def main :: unit -> i32 = \() ->
     let base = "notes"
-    do! IO.puts (Path.join base "2026")
-    do! IO.puts (Path.join "notes/" "2026")
-    do! IO.puts (Path.join "" "2026")
-    do! IO.puts (Path.join base "/etc")
-    do! IO.puts (show (Path.up "/usr/bin/"))
-    do! IO.puts (show (Path.up "/"))
-    do! IO.puts (show (Path.base "docs/report.txt"))
-    do! IO.puts (show (Path.base "docs/.."))
-    do! IO.puts (show (Path.ext "backup.tar.gz"))
-    do! IO.puts (show (Path.ext ".bashrc"))
-    do! IO.puts (show (Path.ext "archive."))
-    do! IO.puts (show (Path.base "C:\\dir\\note.txt"))
+    IO.puts (Path.join base "2026")
+    IO.puts (Path.join "notes/" "2026")
+    IO.puts (Path.join "" "2026")
+    IO.puts (Path.join base "/etc")
+    IO.puts (show (Path.up "/usr/bin/"))
+    IO.puts (show (Path.up "/"))
+    IO.puts (show (Path.base "docs/report.txt"))
+    IO.puts (show (Path.base "docs/.."))
+    IO.puts (show (Path.ext "backup.tar.gz"))
+    IO.puts (show (Path.ext ".bashrc"))
+    IO.puts (show (Path.ext "archive."))
+    IO.puts (show (Path.base "C:\\dir\\note.txt"))
     0
 ```
 
@@ -68,7 +68,7 @@ def main :: unit -> i32 = \() ->
 | `"a/b.d/c"` | `Some "a/b.d"` | `Some "c"` | `None` |
 | `"C:\dir\note.txt"` | `None` | `Some "C:\dir\note.txt"` | `Some "txt"` |
 
-> **Windows パスに関する注意**: Windows の [`File`](./file.md) や [`Dir`](./dir.md) は `/` 区切りのパスもそのまま受け付けますが、[`Env.cwd`](./env.md) などが返す OS 由来のパス文字列には `\` が使われます。`Path` はプラットフォームによらず決定論的に動作するため `\` を区切り文字として解釈しません。
+> **Windows パスと OS 境界変換に関する注意**: Windows の [`File`](./file.md) や [`Dir`](./dir.md) は `/` 区切りのパスもそのまま受け付けますが、[`Env.cwd`](./env.md) などが返す OS 由来のパス文字列には `\` が使われます。`Path` はプラットフォームによらず決定論的に動作するため `\` を区切り文字として解釈しません。なお、`Path` で組み立てたパス文字列を `File`・`Dir`・`Process` へ渡す際は共有借用で受け取られ、POSIX / WASI の 512 バイトスタックバッファ（Windows では直接 UTF-16 `wchar_t[260]` バッファ）により通常長パスでは一時ヒープ確保なしで OS API へ渡されます。
 
 ## 引数の順序
 

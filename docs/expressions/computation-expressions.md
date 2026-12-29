@@ -23,7 +23,7 @@
 | `do! src; C` | `B.Bind src (\() -> C)` | `unit` を生成する計算の実行と短絡（通常の `do expr` とは異なる） |
 | `match! src with ...` | `B.Bind src (\v -> match v with ...)` | 網羅性検査（`E1021`）とガード規則は通常の `match` と同じ |
 | `use x = expr; C` | 通常の `use` 束縛の後に `C` | スコープ終了時に言語の `Drop` を実行（`B.Using` は呼ばない） |
-| `use! x = src; C` | `B.Bind src (\v -> { use x = v; C })` | 取り出した型に `Drop` が必須（`E1005`）。`and!` との併用不可（`E0002`） |
+| `use! x = src; C` | `Drop` 型は `B.Bind src (\v -> { use x = v; C })`、非 `Drop` 型かつ `B.Dispose` 定義時は `B.Bind src (\raw -> B.Dispose raw (\x -> C))` | `Drop` 実装型はスコープ `Drop` を使用。非 `Drop` 型はビルダーに公開操作 `Dispose` があればそれへ展開され、未定義なら `E1005`。`and!` との併用不可（`E0002`） |
 | `return expr` | `B.Return expr` | 文の位置で値をラップするビルダー操作（内側の `\x -> ...` ラムダ本体内の `return` はそのラムダからの早期リターン） |
 | `return! src` | `B.ReturnFrom src` | 既存のビルダー計算値を二重にラップせずそのまま返す（コンピュテーション式外では `E0002`） |
 | `yield expr` | `B.Yield expr` | 要素を 1 つ生成する（複数並べる場合は `Combine` が必要） |
@@ -54,7 +54,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | `Maybe` | `std/Maybe.tc` | 値の有無を伴う計算の連鎖 | `None` が返った時点で後続の継続をスキップし `None` を返す |
 | `Result` | `std/Result.tc` | エラー情報を伴う計算の連鎖 | `Error e` が返った時点で後続をスキップする（ブロック内でエラー型は単一） |
-| `IO` | `std/IO.tc` | 入出力副作用の純粋な記述と合成 | 構築時点では副作用を起こさず、`main` や実行境界で評価される |
+| `IO` | `std/IO.tc` | 未実行の入出力アクションをファーストクラス値 `IO<T>`（内部表現 `io (unit -> T)`）として構築・合成 | 構築時点では副作用を起こさず、I/O 許可境界内で `do!` / `let!` により評価される（直接実行は `io def` を使用） |
 
 ```tsuzuri run=42%20%2F%20overflow
 union CalcErr = InvalidQty | Overflow
@@ -117,16 +117,16 @@ $"{show (checked_total 12i32 3i32 6i32)} / {show (checked_total 1000000i32 5000i
 def main :: unit -> i32 = \() ->
     let! total = IO {
         let! left = IO {
-            do! IO.puts "left"
+            IO.puts "left"
             return 20
         }
         and! right = IO {
-            do! IO.puts "right"
+            IO.puts "right"
             return 22
         }
         return left + right
     }
-    do! IO.puts (str total)
+    IO.puts (str total)
     0
 ```
 
@@ -156,7 +156,30 @@ Maybe.or (-1) resolved
 
 1. 関数の戻り値型や変数注釈など、そのブロックに**期待される結果型**が単一の `.tc` ビルダーに対応していれば（例: `Maybe<i64>` なら `Maybe`、`Result<T, E>` なら `Result`）、そのビルダーを選択します。
 2. 期待型が未確定であれば、最初の `let!` または `do!` の右辺の型から対応するビルダーを選択します（先頭の通常 `let` にはパターン分解 `let (a, b) = ...` も含まれます。サフィックスなし整数リテラル右辺は `Bind` 第 1 引数が整数型または型変数のビルダーと、小数リテラル右辺は浮動小数点型または型変数のビルダーとのみ適合し、候補が複数または 0 個の場合は曖昧性エラー `E1018` になります）。
-3. 期待される結果型がビルダー型でない場合（例: `def main :: unit -> i32` の本体など）は、`IO` アクションに対する `let!` / `do!` を遅延させず**その場で即時実行**します。なお、ビルダーの `For` 操作へ展開される `for`（`Maybe`・`Result`・利用者定義ビルダー）では整数範囲（`a ..= b`、`= a to b`、`= a downto b`）を渡せません（`E1005`）。直接実行される本体（`IO { ... }` 等）ではそのまま使用できます。
+3. 期待される結果型がビルダー型でない場合（例: `def main :: unit -> i32` や戻り値が `unit` の `io def` 本体など）は、遅延 `IO<T>` アクションに対する `let!` / `do!` を遅延させず**その場で即時実行**します。なお、直接実行の `io def` 関数（`IO.puts`・`File.reads` 等）に対して旧来の `do!` や非ビルダー文脈での `let!` を記述した場合は `E1040`（`migrated_direct_io_call`）が報告され、`tsuzuri fix` で 1 ラウンドで直接呼び出しへ書き換えられます。ビルダーの `For` 操作へ展開される `for`（`Maybe`・`Result`・利用者定義ビルダー）では整数範囲（`a ..= b`、`= a to b`、`= a downto b`）を渡せません（`E1005`）。直接実行される本体（`IO { ... }` 等）ではそのまま使用できます。
+
+また、戻り値型が標準の `Result<T, E>` または `Maybe<T>` に確定しているビルダー名省略本体（`def`・`pure def`・`io def` 共通）では、外側の期待エラー型 `E`（匿名共用体 `(E1 | E2)` を含む）が各 `let!`・`do!`・`match!`・`and!`・`return!` の右辺へトップダウンに伝播し、明示的な `Result { ... }` / `Maybe { ... }` と同一の匿名共用体注入（`Result.map_err (\e -> e) step`）およびゼロクロージャ展開が適用されます。
+
+```tsuzuri run=42%20%2F%20bad%20input
+def parse_step :: string -> Result<i64, string> = \s ->
+    if s == "20" then Result.Ok 20 else Result.Error "bad input"
+
+def check_limit :: i64 -> Result<i64, i64> = \n ->
+    if n < 100 then Result.Ok (n + 22) else Result.Error n
+
+def load_value :: string -> Result<i64, (string | i64)> = \raw ->
+    let! base = Result.map_err (\e -> e) (parse_step raw)
+    let! total = Result.map_err (\e -> e) (check_limit base)
+    return total
+
+def format_loaded :: own Result<i64, (string | i64)> -> string = \res ->
+    match res with
+    | Result.Ok v -> str v
+    | Result.Error (:? string as msg) -> msg
+    | Result.Error (:? i64 as code) -> $"limit:{code}"
+
+$"{format_loaded (load_value "20")} / {format_loaded (load_value "bad")}"
+```
 
 ```tsuzuri run=42
 def compute_bonus :: i64 -> Maybe<i64> = \base ->
@@ -191,7 +214,7 @@ def main :: unit -> i32 = \() ->
         let n = 41
         do Debug.print "x"
         n + 1
-    do! IO.puts (str (f ()))
+    IO.puts (str (f ()))
     0
 ```
 

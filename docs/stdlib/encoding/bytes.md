@@ -339,6 +339,10 @@ $"start=[{s1}] end=[{s2}] both=[{both_str}] eq={eq_ok},{eq_sym} bearer={is_beare
 | `Bytes.trim` | `ref [ubyte] -> ref [ubyte]` | 両端の ASCII 空白（`0x09..=0x0D`・`0x20`）を除去したゼロコピー部分スライスを返す |
 | `Bytes.eq_fold` | `ref [ubyte] -> ref [ubyte] -> bool` | 16B SIMD スキャンにより ASCII 英字の大文字小文字を同一視して等値比較する |
 | `Bytes.has_pfx_fold` | `ref [ubyte] -> ref [ubyte] -> bool` | ASCII 英字の大文字小文字を同一視して `bytes` が `prefix` で始まるか判定する |
+| `Bytes.cast_slice` | `{ r } :: PlainBytes<'a> => ref { r } [ubyte] -> Maybe<ref { r } ['a]>` | `bytes` を `PlainBytes` 要素の共有スライスとしてゼロコピー再解釈する（サイズ倍数かつアラインメント適合時のみ `Some`、空スライスは常に `Some`） |
+| `Bytes.cast_slice_mut` | `{ r } :: PlainBytes<'a> => ref mut { r } [ubyte..] -> Maybe<ref mut { r } ['a..]>` | `bytes` を `PlainBytes` 要素の排他スライスとしてゼロコピー再解釈する（サイズ倍数かつアラインメント適合時のみ `Some`、空スライスは常に `Some`） |
+| `Bytes.as_bytes` | `{ r } :: PlainBytes<'a> => ref { r } ['a] -> ref { r } [ubyte]` | `PlainBytes` 要素の共有スライスをリトルエンディアンのバイトスライスとしてゼロコピー借用する |
+| `Bytes.as_bytes_mut` | `{ r } :: PlainBytes<'a> => ref mut { r } ['a..] -> ref mut { r } [ubyte..]` | `PlainBytes` 要素の排他スライスをリトルエンディアンの排他バイトスライスとしてゼロコピー借用する |
 
 読み取り・検索・ASCII 整数パースは共有の参照 `ref [ubyte]` を取り、配列全体・スライス（`ref bytes[4..]`）・固定長配列 `[ubyte; N]` を渡せます。書き込み（`store_*`・`put_*`）は排他スライス `ref mut [ubyte..]` を取り、`let mut` の配列と `ref mut [ubyte]` の参照は配列全体の排他スライスになります（[Array](../collections/array.md) の排他スライスと同じ規則です）。位置の型は `i64` だけで、ほかの整数型の位置は `as i64` で変換します。追記は `ref mut Vec<ubyte>` を取ります。検索で探すバイトは `ubyte` です。
 
@@ -438,6 +442,20 @@ sum_records data
 ```
 
 各レコードは、1 バイトのタグと、タグが選ぶ 8 バイトか 2 バイトの値です。`while` の条件が `pos` から 9 バイトのスラックを示し、`if` の各ブランチは条件評価時点のスラックから始まるので、タグ・8 バイトの値・2 バイトの値の読み取りはどれも検査を生成しません。位置 0 のレコードは値 1、位置 9 のレコードはビッグエンディアンの `0x0102`（258）で、合計は 259 です。
+
+## ゼロコピー型付きビューと封印クラス `PlainBytes<'a>`
+
+`Bytes.cast_slice`・`Bytes.cast_slice_mut`・`Bytes.as_bytes`・`Bytes.as_bytes_mut` は、バイトスライスと型付きスライスをコピー・確保なしで相互に再解釈します。要素型にはコンパイラ組み込みの封印クラス **`PlainBytes<'a>`**（`Copy<'a>` の部分クラス。手動の `instance PlainBytes<...>` は `E1016`）が要求され、全対応ターゲット（x86-64・Arm64・wasm32・wasm64）でリトルエンディアン・パディング 0 バイト・全ビットパターン有効な型のみが自動で満たします（`i8`〜`i64`、`i8u`〜`i64u`、`f16`・`f32`・`f64`、未使用ビット 0 の `@packed(U)` レコード、非空固定長配列 `[E; N]`、パディング 0 の非 `@must_consume` `@c_layout` / `@c_layout(pack = K)` レコード）。なお、`@c_layout(pack = K)` で型の自然アライメントを下回るオフセットに配置されたフィールドは値の読み書きや `$"..."` 補間はそのまま行えますが、参照（`ref` / `ref mut` やスライス）を直接取得すると `E1013` となるため、ローカル変数へコピーしてから借用してください。4 関数とも `@no_alloc`・`@no_copy`・`@no_trap`・`@terminates` を満たし、`cast_slice` と `as_bytes` は `pure def` からも呼べます。
+
+```tsuzuri run=count%3D2%20v0%3D7
+@c_layout
+record Header { kind: i16u, flags: i16u }
+
+let mut raw: [ubyte] = [7uy, 0uy, 1uy, 0uy, 2uy, 0uy, 3uy, 0uy]
+match Bytes.cast_slice (ref raw) with
+| Maybe.Some (headers: ref [Header]) -> $"count={headers.length} v0={headers[0].kind}"
+| Maybe.None -> "unaligned"
+```
 
 ## 生成コードと性能
 

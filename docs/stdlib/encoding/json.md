@@ -45,14 +45,14 @@ def main :: unit -> i32 = \() ->
     let src = u8"[1, 2.50, {\"a\": [true, null]}, \"x\\ud83d\\ude00\"]"
     let parsed = Result.get (Json.parse src)
     let compact = Json.to_utf8 parsed
-    do! IO.puts (String.from_utf8 compact)
+    IO.puts (String.from_utf8 compact)
 
     let nested = Result.get (Json.parse u8"{\"a\":[1,[]]}")
     let pretty = Json.to_utf8_pretty 2 nested
-    do! IO.puts (String.from_utf8 pretty)
+    IO.puts (String.from_utf8 pretty)
 
     let dup = Json.parse u8"{\"a\":1,\"\\u0061\":2}"
-    do! IO.puts (match dup with
+    IO.puts (match dup with
         | Result.Ok _ -> "unexpected"
         | Result.Error err -> $"{err}")
     0
@@ -75,7 +75,7 @@ def main :: unit -> i32 = \() ->
         | Result.Error err -> if err.kind == Json.NumberRange then "NumberRange" else "other"
     let bad_num = Json.numeral u8"01"
     let rejected = Maybe.is_none bad_num
-    do! IO.puts $"{i} {f_err} {rejected}"
+    IO.puts $"{i} {f_err} {rejected}"
     0
 ```
 
@@ -123,10 +123,10 @@ def main :: unit -> i32 = \() ->
             let again = Result.get (Json.serialize decoded)
             again == encoded
         | Result.Error _ -> false
-    do! IO.puts $"{String.from_utf8 encoded} {same}"
+    IO.puts $"{String.from_utf8 encoded} {same}"
 
     let missing: Result<User, Json.Error> = Json.deserialize u8"{\"id\":7,\"name\":\"Ann\"}"
-    do! IO.puts (match missing with
+    IO.puts (match missing with
         | Result.Ok _ -> "unexpected"
         | Result.Error err -> $"{err}")
     0
@@ -156,7 +156,7 @@ def main :: unit -> i32 = \() ->
     let a = inspect_id u8"{\"id\":42,\"tags\":\"solo\"}"
     let b = inspect_id u8"{\"id\":\"item-9\",\"tags\":[\"a\",\"b\"]}"
     let c = inspect_id u8"{\"id\":true,\"tags\":[]}"
-    do! IO.puts $"{text} | {a} | {b} | {c}"
+    IO.puts $"{text} | {a} | {b} | {c}"
     0
 ```
 
@@ -239,7 +239,7 @@ def main :: unit -> i32 = \() ->
         |> Result.bind Json.close_object
         |> Result.bind Json.finish
         |> Result.get
-    do! IO.puts $"ids={ids} sum={sum} | {String.from_utf8 written}"
+    IO.puts $"ids={ids} sum={sum} | {String.from_utf8 written}"
     0
 ```
 
@@ -275,7 +275,7 @@ def main :: unit -> i32 = \() ->
         | Result.Ok Json.EndOfInput -> running = false
         | Result.Ok _ -> ()
         | Result.Error _ -> running = false
-    do! IO.puts line
+    IO.puts line
     0
 ```
 
