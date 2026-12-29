@@ -23,7 +23,7 @@ tsuzuri mcp [--root DIR] [--kg-dir DIR]
 
 主要な MCP 対応クライアントでの設定方法は次のとおりです。
 
-- **VS Code（`.vscode/mcp.json`）**:
+- **VS Code（自動登録 / `.vscode/mcp.json`）**: 公式 VS Code 拡張機能を導入した信頼済みワークスペースでは、同梱の `tsuzuri mcp` サーバーが `mcpServerDefinitionProviders`（`Tsuzuri MCP`）として自動登録され、常駐 MCP セッションを利用する 9 種の読み取り専用 Language Model Tools（`tsuzuri_check`・`tsuzuri_guide`・`tsuzuri_explain`・`tsuzuri_symbol`・`tsuzuri_brief`・`tsuzuri_search`・`tsuzuri_callers`・`tsuzuri_find`・`tsuzuri_fix_plan`）も有効になります。設定ファイルへ明示的に書き出す場合はコマンドパレットの **Tsuzuri: Configure AI Agents** を実行するか、以下の `.vscode/mcp.json` を配置します。
 
 ```json
 {

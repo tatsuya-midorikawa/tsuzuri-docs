@@ -1,6 +1,6 @@
 # コンパイラディレクティブと条件分岐の代替
 
-Tsuzuri 2026.12.22+stable.1 には、C/C++ の `#if`・`#ifdef`・`#define`・`#pragma` や F# の `#nowarn` に相当するプリプロセッサ・コンパイラディレクティブは存在しません。唯一の例外はスクリプト実行用のファイル先頭 1 行目の shebang（`#!`）であり、それ以外の位置に `#if true` などを記述すると字句・構文解析で直ちに `E0002` エラーとなります。
+Tsuzuri 2026.12.30+stable.1 には、C/C++ の `#if`・`#ifdef`・`#define`・`#pragma` や F# の `#nowarn` に相当するプリプロセッサ・コンパイラディレクティブは存在しません。唯一の例外はスクリプト実行用のファイル先頭 1 行目の shebang（`#!`）であり、それ以外の位置に `#if true` などを記述すると字句・構文解析で直ちに `E0002` エラーとなります。
 
 ```text
 ./Main.tz:1:1: error[E0002]: expected an expression
@@ -175,7 +175,7 @@ Tsuzuri には特定の警告コードを行単位・ファイル単位で無効
 
 ## 他言語との対応比較
 
-| 目的 | C / C++ | C# / F# | Tsuzuri 2026.12.22+stable.1 |
+| 目的 | C / C++ | C# / F# | Tsuzuri 2026.12.30+stable.1 |
 | --- | --- | --- | --- |
 | ターゲット別のビルド切り替え | `#if` / `#ifdef` | `#if` シンボル分岐 | CLI の `--target` 指定、ディレクトリ単位の `Tsuzuri.toml` の `[sources]`、宣言単位の `@cfg(...)` 属性、ターゲット非対応 API の静的エラー検出 |
 | コンパイル時定数 | `#define` / `constexpr` | `const` / `[<Literal>]` | `const` 宣言、`const def`、`@literal` |

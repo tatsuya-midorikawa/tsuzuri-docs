@@ -110,7 +110,7 @@ Windows では `Get-FileHash -Algorithm SHA256` で `.sha256` と照合したの
 `tsuzuri toolchain info` は、コンパイラのバージョン、配布物ルート（ソースビルドでは `distribution: none`）、および各ツールが環境変数（`env`）・同梱バイナリ（`bundled`）・`PATH`（`path`）のどれで解決されたかを標準出力に表示し、終了コード `0` で終了します。
 
 ```text
-tsuzuri 2026.12.22+stable.1
+tsuzuri 2026.12.30+stable.1
 distribution: none
 TSUZURI_CLANG: path /opt/homebrew/opt/llvm/bin/clang (Homebrew clang version 21.1.8)
 TSUZURI_WASM_LD: path /opt/homebrew/opt/lld/bin/wasm-ld (LLD 21.1.8)
@@ -137,7 +137,7 @@ Tsuzuri 本体リポジトリからコンパイラをビルドする場合は、
 
 ### VS Code 拡張機能
 
-公式 VS Code 拡張機能（VS Code 1.103 以降、対応 5 環境）にはコンパイラ・LLVM・リンカ（Windows Arm64 以外は CodeLLDB デバッガーも）が同梱されており、追加のセットアップなしに構文ハイライト、`tsuzuri lsp` によるリアルタイム診断・補完・リファクタリング、テスト実行、ソースレベルデバッグを利用できます。コマンドパレットの **Tsuzuri: New Project** は内部で `tsuzuri new` を呼び出します。ワークスペースの信頼（Workspace Trust）が有効化されていないフォルダーでは、安全のためコンパイラやプログラムは起動されません。拡張の公開時には同梱コンパイラも同じ日付と連番へ更新します。Marketplace の拡張版 `2026.1214.2` に同梱されるコンパイラは、`tsuzuri --version` で `2026.12.14+stable.2` を報告します。
+公式 VS Code 拡張機能（VS Code 1.103 以降、対応 5 環境）にはコンパイラ・LLVM・リンカ（Windows Arm64 以外は CodeLLDB デバッガーも）が同梱されており、追加のセットアップなしに構文ハイライト、`tsuzuri lsp` によるリアルタイム診断・補完・リファクタリング、テスト実行、ソースレベルデバッグを利用できます。信頼済みワークスペースでは同梱の `tsuzuri mcp` サーバーが自動登録されるほか、常駐 MCP セッションを共有する 9 種の読み取り専用 Language Model Tools（`tsuzuri_check`・`tsuzuri_guide`・`tsuzuri_explain`・`tsuzuri_symbol`・`tsuzuri_brief`・`tsuzuri_search`・`tsuzuri_callers`・`tsuzuri_find`・`tsuzuri_fix_plan`）が提供されます。コマンドパレットの **Tsuzuri: New Project** は内部で `tsuzuri new` を呼び出し、**Tsuzuri: Configure AI Agents** は `.vscode/mcp.json` の構成と `AGENTS.md`・`llms.txt` の最新化を行います。ワークスペースの信頼（Workspace Trust）が有効化されていないフォルダーでは、安全のためコンパイラやプログラムは起動されません。拡張の公開時には同梱コンパイラも同じ日付と連番へ更新します。Marketplace の拡張版 `2026.1214.2` に同梱されるコンパイラは、`tsuzuri --version` で `2026.12.14+stable.2` を報告します。
 
 ## プロジェクト作成とパッケージ管理
 
