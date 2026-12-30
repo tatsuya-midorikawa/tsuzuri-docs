@@ -54,7 +54,7 @@
 | `--warn stack-escape` | オフ | `new` なしで `let`・`let mut` 束縛した 64 KiB 以下の非空配列・リストリテラルがスコープ外へ脱出しヒープ昇格する箇所に警告 `W1015`（`new ` 挿入の `likely` 修正案付き）を報告 |
 | `--warn untrusted-extern` | オフ | ルートパッケージで宣言・使用されている `@trusted` 未付与の `extern` 関数に警告 `W1010` を報告 |
 | `--warn unwrap` | オフ | ルートパッケージ内の `Maybe.get`・`Result.get`・`Result.err` の使用箇所に警告 `W1011` を報告 |
-| `--report parallel` | オフ | `check` 専用。`Parallel` への置換提案とコールバック純粋性判定を標準出力へ報告（`--contracts prove` とは併用不可） |
+| `--report parallel\|specialization\|fusion\|budgets` | オフ | `check` 専用。検査の通過後に、指定した 1 種類のレポートを標準出力へ出力する。`parallel` は `Parallel` への置換提案とコールバック純粋性判定、`specialization` はクロージャ呼び出しのまま残るコールバック、`fusion` はストリーム融合されずに中間のコレクションが残ったプロデューサ、`budgets` は最適化パスが固定の上限に達した箇所（指定は 1 回だけで、`--contracts prove` とは併用不可。[並列化と最適化のレポート](./cli.md#並列化と最適化のレポート--report)） |
 | `--contracts off\|check\|test\|prove` | `build` は `off`、`run` / `test` / `script` は `check` | 動的コントラクト `@requires`・`@ensures` の扱い。`off` は検査省略、`check` は実行時トラップ、`test` はプロパティテスト自動生成（`test` 専用）、`prove` は SMT 証明後に `check` として継続（`check` では `prove` のみ指定可）。静的リファインメントコントラクト `@refines`・`@returns` はすべてのモードでコンパイル時のみ検証され実行時コードを生成しない |
 | `--prove-timeout SECONDS` | `10` | `prove` および `--contracts prove` における 1 検証あたりのソルバー制限時間（1〜3,600 秒） |
 | `--function NAME` | 全関数 | `prove` および `--contracts prove` で証明対象を `Module.name` に限定（複数回指定可。ジェネリック関数名を指定すると全単相化インスタンスが対象になり、未インスタンス化の宣言は依存パッケージ内でも `unsupported` / `E1034` として報告される） |
@@ -65,7 +65,7 @@
 | `--overflow-report` | `test` はオン、`build` / `run` はオフ | 範囲証明で非飽和と示せない整数演算の折り返しを実行時に検出・報告 |
 | `--allow-overflow` | オフ | `test` 専用（`-g` 除く）。整数折り返しを検出してもテストを失敗にせず警告のみ報告 |
 
-### リンク・アロケータ・キャッシュ・WebAssembly
+### リンク・アロケータ・キャッシュ・スタック・WebAssembly
 
 | フラグ | 既定値 | 対象コマンドと動作 |
 | --- | --- | --- |
@@ -83,6 +83,8 @@
 | `--wasm-host wasi` | オフ | `build --target wasm32`（`wasm` / `object`）で標準入出力と OS API を WASI preview1 import へ接続 |
 | `--wasm-max-memory SIZE` | `16MiB` | WebAssembly の線形メモリ上限（64 KiB 単位。`wasm32` は最大 `4GiB - 64KiB`、`wasm64` は最大 `16GiB`） |
 | `--wasm-stack-size SIZE` | `1MiB` | WebAssembly リンク出力・テスト時のメインスタックサイズ（16 バイト倍数かつ `64KiB` 以上） |
+| `--stack-size SIZE` | `256MiB` | `build`・`run` のネイティブ実行ファイル（`--emit exe`・`app`）専用。メインスレッドが予約するスタックのアドレス空間（`1MiB` 以上 `512MiB` 以下の 64 KiB の倍数。[ネイティブのスタック予約サイズ](#ネイティブのスタック予約サイズ--stack-size--tzroutine-stack-size)） |
+| `--tzroutine-stack-size SIZE` | `8MiB` | `build`・`run` のネイティブ実行ファイル専用。静的な上限が求まらない tzroutine（再帰や間接呼び出しを含むもの）のスタックサイズ（`1MiB` 以上 `1GiB` 以下の 64 KiB の倍数。上限が求まる tzroutine の 48 KiB・128 KiB のスタックは変わらない） |
 
 ### サブコマンド固有フラグ一覧
 
@@ -137,13 +139,13 @@
 ### `--emit` の 18 種別と制約
 
 - **`exe` / `wasm`**: ネイティブ実行ファイル（`--target native` または `TRIPLE`）および WebAssembly モジュール（`wasm32` / `wasm64`）。逆の組み合わせは `E2000` で拒否されます。
-- **`object` / `llvm` / `header`**: C/C++ ホスト等とリンクするオブジェクトファイル（`.o` / `.obj`）、LLVM IR テキスト（`.ll`）、および `export def` の C プロトタイプ宣言ヘッダー（`.h`）です。
+- **`object` / `llvm` / `header`**: C/C++ ホスト等とリンクするオブジェクトファイル（`.o` / `.obj`）、LLVM IR テキスト（`.ll`）、および `export def` の C プロトタイプ宣言ヘッダー（`.h`）です。`--emit llvm` の IR は、先頭にビルド対象の `target datalayout` を持ち、`target triple` を持ちません。この IR を Clang に渡すときは、ビルドと同じターゲットを Clang の `--target` で指定します。
 - **`shared` / `bindings-cs` / `bindings-py` / `bindings-cpp` / `bindings-swift`**: ネイティブ共有ライブラリ（macOS は `.dylib`、Linux は `.so`、Windows は `.dll` とインポートライブラリ `<stem>.lib`）と、それを呼び出す C#（`.cs`）・Python `ctypes` + DLPack ゼロコピーテンソル（`.py`）・C++20（`.hpp`）・Swift（`.swift`、Swift 6.1+ コンパイラで言語モード 5・6 対応。`--emit header` の `.h` を `-import-objc-header` または Clang module map で併用）の型付きバインディングを生成します（[ネイティブ連携と C ABI](./native-interop.md) 参照）。
 - **`bindings-js`**: `--target wasm32` 専用の JavaScript モジュール（`<name>.mjs`）および TypeScript 型宣言（`<name>.d.mts`）を生成します（[WebAssembly 出力](./webassembly.md) 参照）。
 - **`bitcode`**: ホスト側の C/C++ コードと同一バージョンの Clang で `-flto=thin` リンクし、小さな公開関数を呼び出し元へインライン化するための ThinLTO ビットコード（`.bc`）を出力します（Windows と `wasm64` を除くネイティブおよび `wasm32` に対応）。
 - **`wgsl` / `wgsl-relaxed` / `spirv` / `spirv-relaxed`**: 単一の `export` カーネル関数から WebGPU 用 WGSL シェーダーまたは Vulkan 用 SPIR-V バイナリを生成します（実験的機能。`-O`・`--target`・`--cpu`・`-g` 等とは併用不可）。
 - **`app`**: macOS アプリケーションバンドル `Name.app` を生成します。macOS ホストかつ Apple ターゲット専用（他環境では `E2000`）であり、ルートの `Tsuzuri.toml` に `[macos] bundle_id` が必須です。内部の実行バイナリは同一オプションの `exe` と同一であり、内側から順に署名（既定は ad-hoc、`[macos]` の `sign_identity`・`entitlements`・`hardened_runtime`・`timestamp` で Developer ID など）を行い、`-g` 併用時は隣に `Name.app.dSYM` を出力します（[macOS アプリケーションバンドル](./macos-app-bundle.md) 参照）。
-- **`tzlib`**: `Tsuzuri.toml` を持つパッケージ（`Main.tz` は不要）を `test` と同じ読み込みで検査し、マニフェストと `.tz`・`.tt`・`.tc` のソースだけを収めた単一ファイルのパッケージ `<name>.tzlib` を出力します（依存パッケージの中身は入りません）。`-o` は拡張子 `.tzlib` が必須（ほかは `E2000` `output_extension_invalid`）で、省略時はパッケージのディレクトリに書きます。改行を LF にそろえて格納するので、どのホストでも同じバイト列になります。どのターゲットのビルドも読むソースなので、`--target`・`-O0`〜`-O3`・`-Os`・`-Oz`・`--cpu`・`--backend`・`--lto`・`-g`・`--debug-output`・`--debug-map`・`--strip`・`--trap-info`・`--trap-mode`・`--overflow-report`・`--allocator`・`--freestanding`・`--subsystem`・`--cet-compat`・`--cf-guard`・`--wasm-*`・`--emit-relocs`・`--profile-*`・`--bolt-use`・リンク入力とは併用できません（`E2000`）。`--deny-warnings`・`--warn`・`--json`・`--no-cache`・`--no-server`・`--kg`・`--no-kg`・`--kg-dir` は使えます。`[native]` を持つパッケージ、ディレクトリを指す path 依存と git 依存を持つパッケージは書き出せません（[単一ファイルのパッケージ（`.tzlib`）](../modules/packages.md#単一ファイルのパッケージtzlib) 参照）。
+- **`tzlib`**: `Tsuzuri.toml` を持つパッケージ（`Main.tz` は不要）を `test` と同じ読み込みで検査し、マニフェストと `.tz`・`.tt`・`.tc` のソースだけを収めた単一ファイルのパッケージ `<name>.tzlib` を出力します（依存パッケージの中身は入りません）。`-o` は拡張子 `.tzlib` が必須（ほかは `E2000` `output_extension_invalid`）で、省略時はパッケージのディレクトリに書きます。改行を LF にそろえて格納するので、どのホストでも同じバイト列になります。どのターゲットのビルドも読むソースなので、`--target`・`-O0`〜`-O3`・`-Os`・`-Oz`・`--cpu`・`--backend`・`--lto`・`-g`・`--debug-output`・`--debug-map`・`--strip`・`--trap-info`・`--trap-mode`・`--overflow-report`・`--allocator`・`--freestanding`・`--subsystem`・`--cet-compat`・`--cf-guard`・`--wasm-*`・`--stack-size`・`--tzroutine-stack-size`・`--emit-relocs`・`--profile-*`・`--bolt-use`・リンク入力とは併用できません（`E2000`）。`--deny-warnings`・`--warn`・`--json`・`--no-cache`・`--no-server`・`--kg`・`--no-kg`・`--kg-dir` は使えます。`[native]` を持つパッケージ、ディレクトリを指す path 依存と git 依存を持つパッケージは書き出せません（[単一ファイルのパッケージ（`.tzlib`）](../modules/packages.md#単一ファイルのパッケージtzlib) 参照）。
 
 ### 最適化レベルとサイズ削減
 
@@ -208,6 +210,45 @@ tsuzuri build app -o app --profile-use target/prof --bolt-use app.fdata
 - **`small`**: ネイティブ 64-bit ターゲット（`build` 専用）では、512 バイト以下の小規模確保を 16 バイトステップ・32 区分のスレッドローカルサイズクラスから高速に割り当て、それを超えるブロックのみ `malloc` に委譲します。`-O1`〜`-O3` の非クロージャ確保経路では、スレッドローカルキャッシュのフリーリスト先頭を直接参照する高速パス（`@tz.alloc.fast`）をインライン展開し、キャッシュ枯渇時・512 バイト超過時のみ `cold noinline` の低速パスへ分岐します。これにより、コンパイル時定数サイズのサイズクラス計算は定数オフセット参照へ畳み込まれ、同一関数内の連続確保では TLS アドレス解決（`@llvm.threadlocal.address`）が 1 回へ共通部分式除去（CSE）されます。一方、クロージャ環境・ホスト ABI 経路・`-O0`・`-Os`・`-Oz` では未使用確保除去とコードサイズ抑制のため非インラインの `@tz.alloc` を維持し、`tzroutine` のスレッド移動が起きうるプログラムでは自動で非インライン化されます（詳細は [メモリレイアウトとアロケータ](../ownership/memory-layout.md) を参照）。
 
 `--freestanding` は C 標準ライブラリを必要としない組み込み・カーネル・ホスト統合向けのネイティブ `object`・`llvm`・`header` 出力モードです。`--allocator host` の併用が必須であり、標準入出力・OS API・`Net`・tzroutine・`Parallel`・`Debug` に到達するコードは `E2000` で拒否されます。生成コードが参照する外部関数は、freestanding な C 環境が提供する `memcpy`・`memmove`・`memset`・`memcmp`（Linux では LLVM が結果を 0 との等否だけに使う `memcmp` を同義の `bcmp` に、Apple ターゲットではゼロ埋めを `bzero` / x86-64 の `__bzero` に置き換えることがあります。また Windows でトラップを持つコードは `RaiseFailFastException` を参照します）だけです。
+
+### ネイティブのスタック予約サイズ（`--stack-size`・`--tzroutine-stack-size`）
+
+ネイティブの実行ファイル（`build --emit exe`・`build --emit app`・`run`）では、メインスレッドのスタックとして既定で 256 MiB のアドレス空間が予約されます。物理メモリが割り当てられるのは、予約したアドレス空間のうちプログラムが使ったページだけです。そのため、再帰の浅いプログラムのメモリ使用量は、予約サイズを変えても増えません（macOS arm64 で、定数だけが違う 8 個の小さいプログラムを予約 8 MiB と 256 MiB でビルドして計測すると、最大 RSS の分布は同じでした）。1 回の呼び出しが 128 バイトを使う非末尾再帰は、深さ 1,000,000 で約 122 MiB を使うので、既定の予約に収まります。
+
+予約サイズは、次のオプションか、プロジェクトルートの `Tsuzuri.toml` の [`[stack]` セクション](../modules/packages.md#ターゲット別ビルド設定セクションwasmstacknativewindowsmacos)で変更します。両方を指定したときは、コマンドラインの指定が優先されます。
+
+| オプション | `[stack]` のキー | 対象 | 既定値 | 指定できる範囲 |
+| --- | --- | --- | --- | --- |
+| `--stack-size SIZE` | `main` | メインスレッドのスタック | 256 MiB | 1 MiB 以上 512 MiB 以下 |
+| `--tzroutine-stack-size SIZE` | `tzroutine` | 静的な上限が求まらない tzroutine（再帰や間接呼び出しを含むもの。[tzroutine](../concurrency/tzroutine.md#スケジューラとスタック管理) の `Class 2`）のスタック | 8 MiB | 1 MiB 以上 1 GiB 以下 |
+
+```sh
+tsuzuri build app -o app --stack-size 512MiB --tzroutine-stack-size 16MiB
+```
+
+`SIZE` はバイト数、または `KiB`・`MiB`・`GiB` を付けた整数（`--wasm-stack-size` と同じ書き方）で、64 KiB の倍数を指定します。2 つのオプションは、`build` と `run` で作るネイティブの実行ファイルにだけ指定できます。ほかのサブコマンド、WebAssembly ターゲット、`--emit object` などの実行ファイル以外の出力、範囲外の値、同じオプションの重複は `E2000` です。
+
+静的な上限が求まる tzroutine のスタック（48 KiB と 128 KiB）は、`--tzroutine-stack-size` を指定しても変わりません。実行時の環境変数 `TSUZURI_TZROUTINE_STACK_KIB` は、すべての tzroutine のスタックを指定した大きさにします。終了した tzroutine のスタックは空きリストへ戻り、POSIX では全体の空きリストへ移るときに、上端の 16 KiB を除く使用済みページが OS へ返されます。
+
+メインスレッドの予約は、OS ごとに次の方法で行われます。
+
+| OS | 方法 | 補足 |
+| --- | --- | --- |
+| macOS | リンカに `-stack_size` が渡され、実行ファイルにサイズが記録される | `ulimit -s` の値に関係なく、記録したサイズになる。上限の 512 MiB は、Apple のリンカが arm64 の実行ファイルに受け付ける最大値 |
+| Windows | リンカに `/STACK`（MinGW 系のリンカでは `--stack`）が渡され、実行ファイルにサイズが記録される | サイズを指定せずに作られたスレッドも同じサイズを予約する。コミットされるのは使ったページだけ |
+| Linux | スタック枯渇を自分で報告するプログラム（直接の呼び出しで再帰するプログラム、大きいローカルの値を持つプログラム、tzroutine を使うプログラム）の起動時に、スタックのソフトリミット（`RLIMIT_STACK`）が `SIZE` まで引き上げられる | 実行ファイルにスタックの大きさを記録する場所がないため、ランタイムが起動時に変更する（性質は次の「既知の制限」を参照） |
+
+スタック予約には、次の既知の制限があります。
+
+- **止まらない再帰の報告が遅くなる**: 止まらない再帰は、予約を使い切ってから `trap: stack overflow` になります。既定では、約 256 MiB の物理メモリを使ったあとです。使えるメモリの上限が予約サイズより小さい環境（メモリを制限したコンテナなど）では、報告の前に OS がプロセスを終了させることがあるので、`--stack-size` を上限より小さくしてください。
+- **使ったページはプロセスの終了まで残る**: メインスレッドが一度使ったスタックのページは、再帰から戻ったあともプロセスが終わるまで割り当てられたままです。
+- **`tsuzuri test` と `tsuzuri bench` には適用されない**: この 2 つのコマンドが作る実行ファイルのメインスレッドには予約が適用されず、OS の既定のスタックが使われます（tzroutine のスタックの既定値は同じ 8 MiB です）。
+- **Linux ではソフトリミットが変更される**: 引き上げには次の性質があります。
+  - ソフトリミットが `SIZE` 以上のとき（`ulimit -s unlimited` を含む）は変更されません。Linux の `--stack-size` は下限の指定で、環境のソフトリミットより小さいスタックにはなりません。ハードリミットが `SIZE` より小さいときは、ハードリミットまで引き上げられます。
+  - 引き上げたソフトリミットは、そのプログラムが起動する子プロセスに引き継がれます。
+  - カーネルは、メモリ領域の配置をプロセスの起動時（引き上げの前）のソフトリミットで決めます。そのため、スタックの下方に別のマッピングが近いと、`SIZE` に達する前にスタックの拡張が拒否されることがあります。起動時のソフトリミットの大きさまでは必ず拡張できます。拒否された場合も `trap: stack overflow` として報告されます。大きいスタックが必ず必要なプログラムは、起動する側で `ulimit -s` を上げてから実行してください。
+  - スタック枯渇の報告機構を持たないプログラム（直接の呼び出しで再帰せず、大きいローカルの値も tzroutine も持たないプログラム）では、ソフトリミットは変更されません。
+- **再帰する tzroutine を大量に起動するとページテーブルが増える**: 再帰する tzroutine のスタックを大きくしても最大 RSS は変わりませんが、スタックどうしのアドレスが離れるので、ページテーブルの分の物理メモリが増えます（macOS arm64 で同時に生きる 2,000 個の再帰する tzroutine を計測すると、1 MiB を 8 MiB にしたときの増加は 1 個あたり約 3.5 KiB でした）。再帰する tzroutine を大量に起動し、深い再帰が不要なプログラムは、`--tzroutine-stack-size 1MiB` で以前の大きさに戻せます。Linux の `vm.overcommit_memory=2`（厳密なコミット計上）では、tzroutine のスタックの全体がコミット量に計上されるので、再帰する tzroutine を大量に起動するプログラムは `--tzroutine-stack-size` を小さくしてください。
 
 ## 環境変数リファレンス
 
@@ -292,7 +333,9 @@ Tsuzuri の通常の整数演算（`+`・`-`・`*`）は常に型のビット幅
 | `on`（既定・空文字列も同一） | `-O1`〜`-O3` ビルド（ヘッダー・カーネル出力、`-g`、`--coverage`、`--overflow-report` を除く）で簡約を実行 | 通常の最適化ビルド |
 | `off` | 型付き AST 簡約を省略 | 簡約なしの基準 IR・性能比較用 |
 
-`-O0`・`-Os`・`-Oz` では設定にかかわらず簡約を実行しません。評価順序・トラップの種類と順序・解放の回数と順序・診断・終了コードは不変です。`--trap-info` 指定時は呼び出し元のトラップ位置を継承する std 関数等をインライン展開せず、`@inline(never)` が付与された関数も展開しません。上記以外の文字列を指定すると IR 生成コマンド（および `check --report specialization`）で `E2000` になります。値はビルドキャッシュキーに含まれます。
+`-O0`・`-Os`・`-Oz` では設定にかかわらず簡約を実行しません。評価順序・トラップの種類と順序・解放の回数と順序・診断・終了コードは不変です。`--trap-info` 指定時は呼び出し元のトラップ位置を継承する std 関数等をインライン展開せず、`@inline(never)` が付与された関数も展開しません。上記以外の文字列を指定すると IR 生成コマンド（および `check --report specialization`・`--report fusion`・`--report budgets`）で `E2000` になります。値はビルドキャッシュキーに含まれます。
+
+[ループ内の追記を容量付きバッファへ置き換える処理](../ownership/memory-layout.md#ループ内の追記と容量を倍に増やすバッファ)も、簡約と同じ条件で実行されます。
 
 ## 関連項目
 

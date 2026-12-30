@@ -45,6 +45,7 @@ sum_fixed coords (Pair { flag: true, count: 2, tag: 0i8 })
 
 - **スタックフレームの 64 KiB 予算**: スタックに置ける単一リテラルの最大サイズは 64 KiB であり、1つの関数フレームに配置するスタック領域の累計上限も **64 KiB** です。関数先頭から順に加算して 64 KiB を超える後続リテラルは自動的にヒープ確保へ切り替わります。`-O1` 以上では `llvm.lifetime.end` によって寿命の重ならないスタック領域が再利用されます。
 - **スコープ脱出時の自動昇格**: スタック上の配列・リストが関数の戻り値、`own` 実引数、`let mut` へのムーブ、クロージャや `tzroutine` への捕捉、他コレクションへの格納、または `ref mut` 借用によって外へ出る（あるいは置換可能になる）場合、コンパイラは自動的に要素をヒープ領域へコピーして昇格させます。無効なスタックアドレスが外部へ漏れることはありません。
+- **スタック領域の大きさ**: ネイティブの実行ファイルでは、メインスレッドのスタックとして既定で 256 MiB のアドレス空間が予約され、物理メモリはプログラムが使ったページにだけ割り当てられます。予約サイズの変更方法と tzroutine のスタックの大きさは、[ネイティブのスタック予約サイズ](../compiler/options.md#ネイティブのスタック予約サイズ--stack-size--tzroutine-stack-size) を参照してください。
 
 ```mermaid
 flowchart LR
@@ -144,6 +145,44 @@ let raw: [ubyte] = [10uy, 20uy, 30uy]
 let (n, b) = summarize_frame (FrameView.Payload (ref raw[0..])) (folded_len + 39)
 n + b
 ```
+
+### ループ内の追記と容量を倍に増やすバッファ
+
+ループの中で 1 つのローカル変数へ追記する次の形は、`-O1`〜`-O3`（既定の `-O3` を含みます）のビルドで、容量を倍に増やすバッファへの追記としてコンパイルされます。$N$ 回の追記でコピーされる量は $O(N^2)$ から償却 $O(N)$ になり、結果の値と評価順序は変わりません。
+
+| 対象 | 追記の形 |
+| --- | --- |
+| 配列 | `acc = Array.append (ref acc) (ref items)`。`Array.fold`・`Array.foldr` のコールバックが状態へ追記する形（`Array.fold (\acc x -> Array.append (ref acc) (ref [x])) seed xs`）も対象です |
+| 文字列（`string`） | `out = out + piece` と、先頭の埋め込み式がその変数自身である補間 `out = $"{out}..."`。`fold` のコールバックが状態へ追記する形も対象です。macOS で 1 MiB を超える文字列を 1 行ずつ連結するループも線形時間になります |
+| リスト | 空のリストから始めて `List.cons` で先頭へ追加するだけの変数を、その後に 1 回だけ `List.rev` へ渡す形 |
+
+```tsuzuri run=%5B0%2C%201%2C%204%2C%209%2C%2016%2C%2025%5D%200%2C1%2C4%2C9%2C16%2C25%2C%20%5B%7C0%2C%202%2C%208%2C%2018%2C%2032%2C%2050%7C%5D
+def squares :: i64 -> [i64] = \n ->
+    let mut acc: [i64] = []
+    for i in 0..n do
+        acc = Array.append (ref acc) (ref [i * i])
+    acc
+
+def csv :: ref [i64] -> string = \xs ->
+    let mut out = ""
+    for x in xs do
+        out = $"{out}{x},"
+    out
+
+def doubled :: ref [i64] -> [|i64|] = \xs ->
+    let mut items: [|i64|] = [||]
+    for x in xs do
+        items = List.cons (x * 2) items
+    List.rev (ref items)
+
+let xs = squares 5
+$"{xs} {csv (ref xs)} {doubled (ref xs)}"
+```
+
+- **ループ実行中のメモリ使用量**: バッファは、必要な大きさの最大 2 倍まで確保されます。配列と文字列はループを出るときにちょうどの大きさへ縮むので、ループの外へ出る値の表現は変わりません。
+- **追記のたびにちょうどの大きさで確保される形**: 追記するオペランドがその変数自身を読む場合（`Array.append (ref acc) (ref acc)`、`$"{acc},{acc.length}"`）、ループがその変数をムーブする・クロージャに捕捉する・排他借用する・要素へ書き込む場合、ループが `try` の中にある場合は、対象外です。
+- **対象外のビルド**: `-O0`・`-Os`・`-Oz`・`-g`・`--coverage`・`--overflow-report`・[`TSUZURI_SIMPLIFY=off`](../compiler/options.md#型付き-ast-簡約フラグtsuzuri_simplify) のビルドと `tsuzuri test`、およびヒープに上限のある WebAssembly（`--allocator host` 以外）では、追記のたびにちょうどの大きさで確保されます。WebAssembly が対象外であるのは、倍に増やしたバッファだけがヒープの上限を超えてトラップする変化を避けるためです。
+- **`Vec` を明示的に使う形**: `utf8string` への追記、レコードのフィールドや `ref mut` の引数へ追記する形、再帰関数の引数として運ぶアキュムレータ（累積値）も対象外です。これらの形と、要素数が事前にわかる場合は、[`Vec`](../stdlib/collections/vec.md)（`Vec.with_cap`・`Vec.push_mut`）を明示的に使います。
 
 ## 関連項目
 

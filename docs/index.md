@@ -222,7 +222,7 @@
 
 - [CLI とサブコマンド](./compiler/cli.md) — 配布物の導入、全 27 サブコマンドの使い方、入力解決、ビルドキャッシュ、終了コード
 - [コンパイラオプションと環境変数](./compiler/options.md) — 全フラグ・全環境変数、最適化、PGO、`--backend fast`、`TSUZURI_RANGE_FLAGS`
-- [コンパイラディレクティブと条件分岐の代替](./compiler/directives.md) — プリプロセッサ非採用の設計理由と、属性（`@cfg` を含む）・`Tsuzuri.toml`（全 9 セクション）・CLI による代替手法
+- [コンパイラディレクティブと条件分岐の代替](./compiler/directives.md) — プリプロセッサ非採用の設計理由と、属性（`@cfg` を含む）・`Tsuzuri.toml`（全 10 セクション）・CLI による代替手法
 - [対応プラットフォームとクロスコンパイル](./compiler/platforms.md) — サポート対象 5 環境、全 9 ネイティブトリプル、同梱ツールチェーン / `TSUZURI_SYSROOT` によるクロスビルド手順、`check --target` による開発機と違うターゲットの検査
 - [macOS アプリケーションバンドル（`--emit app`）](./compiler/macos-app-bundle.md) — `Name.app` の生成、`[macos]` マニフェスト設定、`Info.plist`、ad-hoc・Developer ID のコード署名と Hardened Runtime、`tsuzuri notarize` による公証、`.dSYM`、アトミック置換
 

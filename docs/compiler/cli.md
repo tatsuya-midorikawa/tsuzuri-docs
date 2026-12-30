@@ -211,10 +211,122 @@ tsuzuri check demo --target x86_64-pc-windows-msvc
 - **`--target native|wasm32|wasm64|TRIPLE`**: 指定したターゲットのソースを型検査します。`Tsuzuri.toml` の `[sources]` と宣言の `@cfg` が、そのターゲットのディレクトリと宣言を選びます（省略時はコンパイラを動かしているマシン）。macOS の上から Windows や Linux のコードを、リンカも SDK もなしに検査できます。`check` が行うのは型検査までで、そのターゲットにない API の `E2002` のようなコード生成の段階の診断は、そのターゲットの `build` が出します。ターゲットごとに解析のキャッシュが分かれるプロジェクト（`[sources]` にターゲットのキーを持つか、ソースに語の `cfg` がある）では、ホストと違うターゲットの `check`・`build`・`run`・`test` は既定で知識グラフを書きません（`--kg` か `TSUZURI_KG=1` のときは書きます。[`check` と `audit` の `--target`](../modules/packages.md#check-と-audit-の---target)）。
 - **`.tzlib` の入力**: `tsuzuri check pkg.tzlib` は、単一ファイルのパッケージをルートのパッケージとして検査します。`.tzlib` を展開せず、知識グラフも書きません（[入力としての `.tzlib`](../modules/packages.md#入力としての-tzlib)）。なお、`Tsuzuri.toml` があり `Main.tz` がないライブラリのディレクトリも `check`・`audit`・`fix`・`watch check` がそのまま検査できます。
 
-`--report parallel` を指定すると、型検査通過後に標準出力へデータ並列化の静的解析レポートを出力します（`--json` 併用時はスキーマ `tz-report-parallel/1` の JSON Lines）。レポートには次の 2 種類の項目が含まれます。
+並列化の提案や、最適化が適用されなかった箇所を調べるには、次節の `--report` を指定します。
+
+### 並列化と最適化のレポート（`--report`）
+
+`tsuzuri check PATH --report KIND` は、検査の通過後に、コンパイラの解析結果を 1 種類選んで標準出力へ出力します。レポートはソースを書き換えません。`--report` を付けない `check` とビルドでは、処理と生成される IR は変わりません。
+
+| `KIND` | 報告する内容 | 要約行 | `--json` のスキーマ |
+| --- | --- | --- | --- |
+| `parallel` | `Parallel` に置き換えられる `Array` の呼び出しと、既存の `Parallel.*` 呼び出しのコールバックの純粋性 | `parallel report: N suggestions, M sites` | `tz-report-parallel/1` |
+| `specialization` | 特殊化されず、クロージャ呼び出しのまま残るコールバック | `specialization report: W workers, R refused calls (limits: 256 per function, 16384 per program)` | `tz-report-specialization/1` |
+| `fusion` | ストリーム融合されず、中間のコレクションが残ったプロデューサ（`Array.map` や `new [T](n, f)` のように要素を順に作る式） | `fusion report: N unfused producers` | `tz-report-fusion/1` |
+| `budgets` | 最適化パスが固定の上限に達して処理を打ち切った箇所 | `budget report: N limits reached` | `tz-report-budgets/1` |
+
+- **出力と終了コード**: 警告は従来どおり標準エラーへ出力され、その後にレポートが標準出力へ出力されて、終了コード `0` で終了します。検査の失敗や `--deny-warnings` で終了コードが `1` になるときは、レポートは出力されません。テキスト形式は要約行と 1 件 1 行、`--json` 併用時は要約行から始まる JSON Lines で、どちらも行の順序は決定的です。
+- **指定できる回数**: `--report` は 1 回だけ指定できます。複数のレポートが必要なときは、レポートごとに `check` を実行します（すべてのレポートをまとめて出力する値はありません）。`check` 以外のサブコマンドでの指定、値の省略、未知の値、2 回目の指定、同じ標準出力へ証明の結果を出力する `--contracts prove` との併用は `E2000`（終了コード `2`）です。
+- **コード生成を伴うレポート**: `specialization`・`fusion`・`budgets` は、既定のネイティブ構成（エントリーポイントがあれば実行ファイル、なければライブラリ）でコード生成を 1 回実行して結果を集めます（生成された IR は破棄されます）。そのため、環境変数 [`TSUZURI_SIMPLIFY`](./options.md#型付き-ast-簡約フラグtsuzuri_simplify) に `on`・`off` 以外の値を設定すると、これらのレポートも `E2000` になります。
+
+次のプログラムを例に、各レポートの出力を示します。
+
+```tsuzuri run=48
+@inline(never)
+def opaque :: ref [i64] -> i64 = \xs ->
+    xs.length
+
+def read_twice :: ref [i64] -> i64 = \xs ->
+    let ys = Array.map (\x -> x * 2) xs
+    opaque (ref ys) + opaque (ref ys)
+
+def keep :: own (i64 -> i64) -> [i64 -> i64] = \f ->
+    [f]
+
+let kept = keep (\x -> x + 1)
+read_twice [1, 2, 3] + kept[0] 41
+```
+
+```text
+$ tsuzuri check Main.tz --report parallel
+parallel report: 1 suggestions, 0 sites
+./Main.tz:6:14: suggestion: Array.map can be Parallel.map: the callback is pure
+  fix (maybe): replace 'Array.map' with 'Parallel.map'
+
+$ tsuzuri check Main.tz --report specialization
+specialization report: 1 workers, 0 refused calls (limits: 256 per function, 16384 per program)
+./Main.tz:9:49: excluded: callback parameter of Main.keep keeps closure calls (escape: the callee uses the callback as a value)
+
+$ tsuzuri check Main.tz --report fusion
+fusion report: 1 unfused producers
+./Main.tz:6:14: unfused: producer in Main.read_twice keeps its collection (E1: the result is read more than once)
+
+$ tsuzuri check Main.tz --report budgets
+budget report: 0 limits reached
+```
+
+#### `--report parallel`（並列化の提案と純粋性判定）
+
+データ並列化の静的解析レポートには、次の 2 種類の項目が含まれます。
 
 - **`suggestion`（並列化の提案）**: `Array.map`・`Array.mapr`・`Array.fold_monoid`・整数配列の `Array.sum` の直接呼び出しのうち、コールバックが純粋で、要素・結果がスレッド間移動可能（`Send`）であり、かつ静的に要素数 4,096 未満と判明していない箇所に対し、結果を変えずに置き換えられる `Parallel.map`・`Parallel.map_ref`・`Parallel.fold`・`Parallel.sum` を提示します（自動書き換えは行いません）。なお、`Array.fold_monoid` の `combine` が途中計算でトラップしうる場合（有理数の `Monoids.Sum` / `Product` やオーバーフロー検査付きインスタンス等）は、結合順の相違により片方のみトラップしうるため理由に `unless combine traps` を付記して報告します。
 - **`site`（既存呼び出しの純粋性判定）**: 既存の `Parallel.*` 呼び出しごとに、コールバックや `Monoid` 演算が純粋と証明できるか（`parallel_safe: true` / `false` とその理由）を報告します。
+
+#### `--report specialization`（クロージャ呼び出しのまま残るコールバック）
+
+高階関数へ渡したコールバックは、渡した関数ごとに特殊化された直接呼び出しへ置き換えられます。このレポートは、置き換えられずにクロージャ呼び出しのまま残る箇所を、次の 2 種類の行で報告します。
+
+- **`refused`**: 特殊化の予算（関数本体ごと 256 件、プログラム全体 16,384 件）を超えたため、クロージャ呼び出しへ戻った呼び出しです。呼び出し元・呼び出し先・上限の種別の組ごとに 1 行へ集約され、行は `PATH:LINE:COLUMN: refused: C calls in CALLER to CALLEE keep closure calls (function|program limit)` です。
+- **`excluded`**: 予算以外の理由で、クロージャ呼び出しのまま残るコールバックです。`refused` の行の後に、行 `PATH:LINE:COLUMN: excluded: callback of CALLEE in FUNCTION keeps closure calls (REASON: 説明)` で報告されます。要約行の件数には含まれません。
+
+| `REASON` | 特殊化されない理由 |
+| --- | --- |
+| `mutated` | 同じ呼び出しの後続の引数が、クロージャを書き換えるか解放する可能性がある |
+| `captures` | 捕捉した値を、特殊化した呼び出し先へ貸し出せない（コールバックが捕捉した値を消費する場合と、`own` のない引数へ渡した一時的なクロージャの捕捉した値が破棄時にコードを実行する場合） |
+| `escape` | 呼び出し先がコールバックを値として使う（保存する、返す、コールバックを値として使う別の関数へ渡す）。その関数のどの呼び出しも特殊化されない。位置は呼び出し先の引数で、行は `PATH:LINE:COLUMN: excluded: callback parameter of CALLEE keeps closure calls (escape: 説明)` になる |
+
+`mutated` と `captures` の対象は、呼び出し地点で呼び出される関数が特定できているコールバックです。コールバックを受け取る引数に `own` を付けていない高階関数も、`own` を付けた引数と同じ条件で特殊化されます。`excluded` の行は、利用者のソースに位置を持つものだけが、パスと位置の昇順で出力されます。
+
+`--json` では、要約行（`schema`・`workers`・`refused`・`function_limit`・`program_limit`）に続いて、`refused` のエントリ（`kind`・`function`・`callee`・`count`・`limit`・`path`・`span`）と `excluded` のエントリ（`kind`・`function`・`callee`・`reason`・`path`・`span`）が出力されます。
+
+#### `--report fusion`（中間のコレクションが残ったプロデューサ）
+
+プロデューサがストリーム融合されず、中間のコレクションが残った箇所を、行 `PATH:LINE:COLUMN: unfused: producer in FUNCTION keeps its collection (CODE: 説明)` で報告します。融合の試行でコンシューマ（プロデューサの結果を読む式）が見つかり、プロデューサと同じファイルにあるときは、行末に `; consumer at LINE:COLUMN` が付きます。`CODE` は、最初に成立しなかった条件です。
+
+| `CODE` | 成立しなかった条件 |
+| --- | --- |
+| `E1` | 結果が 2 回以上読まれる |
+| `consumer` | 読み手がループ・内包表記・位置による読み取り（`t.length`・`t[k]`・スライスのコピー）のどれでもない |
+| `E2` | 要素の型がデストラクタを持つ |
+| `E3` | プロデューサまたはコンシューマのエフェクトの順序を保てない |
+| `E4` | 解放の時点が観測可能なエフェクトをまたぐ |
+| `E5` | 早期終了がある、または本体の複製・要素の再計算が許されない |
+| `E6` | コンシューマがプロデューサの読む値を書き換えるか消費する可能性がある |
+| `E7` | 上限付き WebAssembly ヒープで、容量を自動拡張するビルダーを残す必要がある |
+
+- **対象**: 利用者のソースに位置を持つプロデューサです。融合されたプロデューサと、標準ライブラリ内部のプロデューサは出力されません。展開できない関数（再帰関数や `@inline(never)` の関数）の呼び出しへ、引数として直接書いたプロデューサも対象外です。
+- **行の単位と順序**: 同じプロデューサが複数の関数へ展開された場合は、関数ごとに 1 行になります。行はパス・位置・関数名の昇順です。
+- **ビルド構成との関係**: レポートは既定のネイティブ構成の結果です。`-g`・`--coverage`・`--overflow-report`・`--trap-info` のように融合を止めるビルド構成による理由は出力されません。
+- **`--json`**: 要約行（`schema`・`unfused`）に続いて、各エントリ（`kind`・`check`・`reason`・`function`・`path`・`span` と、コンシューマがあるときの `consumer`）が出力されます。
+
+#### `--report budgets`（上限に達した最適化パス）
+
+最適化パスが固定の上限に達して処理を打ち切った箇所を、行 `PATH:LINE:COLUMN: limit: PASS NAME reached VALUE (observed V) in FUNCTION` で報告します。`(observed V)` は、パスが実測値を持つときだけ付きます。モジュール全体の上限は位置を持たず、行は `limit: PASS NAME reached VALUE in the module` になります。
+
+| `PASS NAME` | 上限値 | 上限に達したときの動作 |
+| --- | --- | --- |
+| `last-use visits` | 100,000 | 関数の最後の使用の解析が打ち切られ、解析結果なしでコードが生成される（入れ子が構文の上限より深い本体も同じ行になる） |
+| `ranges nodes` | 65,536 | 関数の範囲解析が打ち切られ、範囲の解析結果なしでコードが生成される |
+| `ranges-entry module-nodes` | 8,000,000 | 呼び出し地点から引数の範囲を集める表の作成が、モジュール全体で打ち切られる |
+| `ranges-entry sites` | 1,024 | 1 つの関数の呼び出し・構築地点がこの数を超えると、その関数の引数の範囲が集められない |
+| `cell-reuse ir-lines` | 4,000 | 関数の IR がこの行数を超えた後は、解放するセルが再利用されない（`observed` は、再利用が適用されなかった時点の最大の行数） |
+| `simplify added-nodes` | 関数本体のノード数の 4 倍（最小 1,024） | 型付き AST 簡約パスで、その関数へのインライン展開が止まる |
+| `simplify lambdas` | 4,096 | 型付き AST 簡約パスで、モジュールへ新しいラムダ式が追加されない |
+| `fusion passes` | 8 | 1 つの関数に対するストリーム融合の反復が、そのラウンドでは打ち切られる |
+| `fusion rounds` | 12 | 簡約とストリーム融合の繰り返しが、モジュール全体で打ち切られる |
+
+- **対象**: モジュール全体の上限と、利用者のソースに位置を持つ関数の上限です。ラムダ式の上限は、そのラムダ式を書いた関数の名前で報告されます。
+- **行の単位と順序**: 同じ関数と上限の組は 1 行にまとめられ、`simplify added-nodes` のように関数の大きさで値が変わる上限は、最大の値が出力されます。行は、モジュール全体の上限、次にパスと位置の昇順です。
+- **`--json`**: 要約行（`schema`・`reached`）に続いて、各エントリ（`kind`・`pass`・`limit`・`value`、実測値があるときの `observed`、関数の上限のときの `function`・`path`・`span`）が出力されます。
 
 ### `tsuzuri [build]`
 
@@ -263,6 +375,7 @@ tsuzuri test demo --affected HEAD~1
 - **絞り込みと一覧**: `--list` は実行せずに通し番号・モジュール・テスト名を列挙します。`--filter TEXT` は `モジュール.名前` に部分一致するテストのみを実行し、`--index N` は `--list` の番号を指定して実行します。
 - **プロパティテストとシード**: `Gen.for_all` を使うプロパティテストは、既定で固定シード `11400714819323198485` を用いるため毎回同じ入力列を再現します。別の乱数列を試すには `--seed N` を指定します。
 - **整数オーバーフロー検査**: `test` では既定で `--overflow-report` 相当の検査が有効になり、テスト中に暗黙の整数折り返しが発生するとそのテストを失敗として報告します。ハッシュ計算などで折り返しが意図通りである場合は `Int.wrapping_add` 等を使うか、`--allow-overflow` を指定して警告表示のみに留めます。
+- **再帰の深さ**: `test` と `bench` が作る実行ファイルのメインスレッドには、`build`・`run` の 256 MiB のスタック予約が適用されず、OS の既定のスタックが使われます（[ネイティブのスタック予約サイズ](./options.md#ネイティブのスタック予約サイズ--stack-size--tzroutine-stack-size)）。また、整数オーバーフロー検査が有効な `test` では、`n + f (n - 1)` のように結果へ `+`・`*` を適用する自己呼び出しがループへ変換されず、深さに比例してスタックを使います（[結果に演算を 1 つ適用する自己呼び出しのループ化](../expressions/functions.md#結果に演算を-1-つ適用する自己呼び出しのループ化)）。
 - **カバレッジと影響テスト抽出**: `--coverage PATH`（ネイティブ専用）は合格したテストが通過した行・関数カバレッジを LCOV 形式で書き出します。`--affected BASE` は知識グラフの差分解析を用いて、`BASE`（Git リビジョン・ディレクトリ・知識グラフ）からの変更が到達しうるテストのみを選別して実行します。
 - **個別テストのデバッグビルド**: `tsuzuri test demo --index N -g -o PATH` を実行すると、テスト `N` 単体のデバッグ情報付きランナーバイナリを `PATH` に生成して停止します。生成されたバイナリに引数 `0` を渡して LLDB 等で起動できます（[デバッグ](./debugging.md) を参照）。
 - **ドキュメントテスト（`--doc`）**: `tsuzuri test --doc demo`（または標準ライブラリ全体を検査する `tsuzuri test --doc std`）は、`///` ドキュメントコメント内の ```` ```tsuzuri ```` コードブロックを 1 件ずつ検証します。`run=...`（出力照合）、`test`（内部テスト実行）、`fails=E1003`（期待エラーコード照合）、属性なし（型検査通過）、`ignore`（スキップ）に対応し、フェンス記法の不備は実行前に `E2011`、例の失敗は `E2006` として報告します。`@cfg` でターゲットから除かれる宣言の例は集めません。ソースがすべてほかのターゲットのディレクトリにあるパッケージでは、`--list` を含めて例は 0 件です（詳細は [ドキュメントコメント](../modules/doc-comments.md) を参照）。
