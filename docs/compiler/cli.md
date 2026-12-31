@@ -226,7 +226,7 @@ tsuzuri check demo --target x86_64-pc-windows-msvc
 
 - **出力と終了コード**: 警告は従来どおり標準エラーへ出力され、その後にレポートが標準出力へ出力されて、終了コード `0` で終了します。検査の失敗や `--deny-warnings` で終了コードが `1` になるときは、レポートは出力されません。テキスト形式は要約行と 1 件 1 行、`--json` 併用時は要約行から始まる JSON Lines で、どちらも行の順序は決定的です。
 - **指定できる回数**: `--report` は 1 回だけ指定できます。複数のレポートが必要なときは、レポートごとに `check` を実行します（すべてのレポートをまとめて出力する値はありません）。`check` 以外のサブコマンドでの指定、値の省略、未知の値、2 回目の指定、同じ標準出力へ証明の結果を出力する `--contracts prove` との併用は `E2000`（終了コード `2`）です。
-- **コード生成を伴うレポート**: `specialization`・`fusion`・`budgets` は、既定のネイティブ構成（エントリーポイントがあれば実行ファイル、なければライブラリ）でコード生成を 1 回実行して結果を集めます（生成された IR は破棄されます）。そのため、環境変数 [`TSUZURI_SIMPLIFY`](./options.md#型付き-ast-簡約フラグtsuzuri_simplify) に `on`・`off` 以外の値を設定すると、これらのレポートも `E2000` になります。
+- **コード生成を伴うレポート**: `specialization`・`fusion`・`budgets` は、既定のネイティブ構成（エントリーポイントがあれば実行ファイル、なければライブラリ）でコード生成を 1 回実行して結果を集めます（生成された IR は破棄されます）。そのため、環境変数 [`TSUZURI_SIMPLIFY`](./options.md#型付き-ast-簡約フラグtsuzuri_simplify) に `on`・`off` 以外の値を設定すると、これらのレポートも `E2000` になります。このコード生成は、`--target` を指定しても既定のネイティブ構成で実行されます。`--target` は検査の対象になる宣言（`[sources]`・`@cfg`）を切り替えるだけで、コード生成の構成には影響しません。
 
 次のプログラムを例に、各レポートの出力を示します。
 
@@ -301,11 +301,10 @@ budget report: 0 limits reached
 | `E4` | 解放の時点が観測可能なエフェクトをまたぐ |
 | `E5` | 早期終了がある、または本体の複製・要素の再計算が許されない |
 | `E6` | コンシューマがプロデューサの読む値を書き換えるか消費する可能性がある |
-| `E7` | 上限付き WebAssembly ヒープで、容量を自動拡張するビルダーを残す必要がある |
 
 - **対象**: 利用者のソースに位置を持つプロデューサです。融合されたプロデューサと、標準ライブラリ内部のプロデューサは出力されません。展開できない関数（再帰関数や `@inline(never)` の関数）の呼び出しへ、引数として直接書いたプロデューサも対象外です。
 - **行の単位と順序**: 同じプロデューサが複数の関数へ展開された場合は、関数ごとに 1 行になります。行はパス・位置・関数名の昇順です。
-- **ビルド構成との関係**: レポートは既定のネイティブ構成の結果です。`-g`・`--coverage`・`--overflow-report`・`--trap-info` のように融合を止めるビルド構成による理由は出力されません。
+- **ビルド構成との関係**: レポートは既定のネイティブ構成の結果です。`--overflow-report` で 2 つ以上の段が折り返しを報告しうるパイプラインや、`--coverage` で実行回数を数える関数のように、計測用のビルド構成が融合を止める理由は出力されません。上限付きの WebAssembly ヒープでだけ判定される条件（容量を自動拡張するビルダーを残す必要がある場合）は、ネイティブ構成では判定されないため、`--target wasm32` を指定しても報告されません。
 - **`--json`**: 要約行（`schema`・`unfused`）に続いて、各エントリ（`kind`・`check`・`reason`・`function`・`path`・`span` と、コンシューマがあるときの `consumer`）が出力されます。
 
 #### `--report budgets`（上限に達した最適化パス）
@@ -318,7 +317,7 @@ budget report: 0 limits reached
 | `ranges nodes` | 65,536 | 関数の範囲解析が打ち切られ、範囲の解析結果なしでコードが生成される |
 | `ranges-entry module-nodes` | 8,000,000 | 呼び出し地点から引数の範囲を集める表の作成が、モジュール全体で打ち切られる |
 | `ranges-entry sites` | 1,024 | 1 つの関数の呼び出し・構築地点がこの数を超えると、その関数の引数の範囲が集められない |
-| `cell-reuse ir-lines` | 4,000 | 関数の IR がこの行数を超えた後は、解放するセルが再利用されない（`observed` は、再利用が適用されなかった時点の最大の行数） |
+| `cell-reuse ir-lines` | 4,000 | 関数の IR がこの行数を超えた後は、解放するセルが再利用されない。報告されるのは、行数以外の条件を満たし、`match` で分解した値のセルを再利用の候補にできる関数だけである（`observed` は、再利用が適用されなかった時点の最大の行数） |
 | `simplify added-nodes` | 関数本体のノード数の 4 倍（最小 1,024） | 型付き AST 簡約パスで、その関数へのインライン展開が止まる |
 | `simplify lambdas` | 4,096 | 型付き AST 簡約パスで、モジュールへ新しいラムダ式が追加されない |
 | `fusion passes` | 8 | 1 つの関数に対するストリーム融合の反復が、そのラウンドでは打ち切られる |
@@ -358,6 +357,8 @@ macOS では `--emit app` を指定することで、実行ファイル本体・
 ### 整数オーバーフローの実行時報告（`--overflow-report`）
 
 Tsuzuri の通常の整数演算（`+`・`-`・`*`・`**`・単項 `-`）、固定小数点演算（`+`・`-`・`*`・`/`・単項 `-`）、および `Fixed.floor`・`Fixed.ceil`・`Fixed.round`・`Fixed.round_even`・`Fixed.mul_trunc`・`Fixed.div_trunc` は型のビット幅でモジュロ折り返し（ラップアラウンド）するのが言語仕様です。`build` や `run` に `--overflow-report` を付けた場合（および `tsuzuri test` の既定動作）では、コンパイラの範囲証明でオーバーフローしないと証明できなかったルートパッケージ内の対象演算に計装を挿入し、折り返しが発生した最初の時点で最大 100 箇所まで `warning: integer overflow wrapped at ./Main.tz:1:45 (i32u add)` を報告します。計算結果や終了コードは計装なしの場合と完全に同一です（`@checked` 内や `Int.wrapping_*` 等の明示関数は報告対象外です）。WebAssembly 出力では標準エラー出力の代わりに `tsuzuri_overflow_count`・`tsuzuri_overflow_hit` のエクスポートと `<output>.overflow.json` テーブルを生成します（[WebAssembly 出力](./webassembly.md) を参照）。
+
+`-O1`〜`-O3` のビルドでは、`--overflow-report` を付けても型付き AST の簡約とループ融合が実行され、報告される地点は `-O0` のビルドと同じです（[型付き AST 簡約フラグ](./options.md#型付き-ast-簡約フラグtsuzuri_simplify)）。
 
 ## テスト・ベンチマーク・コントラクト証明
 
@@ -670,7 +671,7 @@ Tsuzuri は再ビルドと静的検査を高速化するため、`TSUZURI_CACHE_
 省略が働くのは、`check`、`build`（ネイティブ実行ファイル `--emit exe` とスタンドアロン WASM `--emit wasm` の出力）、`run`、`test`（`--doc`・`--coverage` を除く）です。次の実行は常にプログラム全体を解析します。
 
 - `build` のそのほかの出力（`--emit object`・`llvm`・`header`・`shared`・`bitcode`・`app`、バインディング、GPU カーネル）、`--trap-mode return`、`test --doc`、`test --coverage`、`bench`、`doc`、`audit`
-- `--contracts prove`・`--contracts test`、`--warn` の各種、`--report parallel`、権限検査が有効なプロジェクト（ルートマニフェストの `[capabilities]` セクション、またはいずれかの依存項目の `capabilities = [...]` があるプロジェクト）
+- `--contracts prove`・`--contracts test`、`--warn` の各種、`check --report`（`parallel`・`specialization`・`fusion`・`budgets` のすべて）、権限検査が有効なプロジェクト（ルートマニフェストの `[capabilities]` セクション、またはいずれかの依存項目の `capabilities = [...]` があるプロジェクト）
 - `--no-cache` を渡した実行と、`TSUZURI_CACHE_DIR=""` でキャッシュを無効にした実行（要約を読み書きしません）
 - 名前空間を共有する依存パッケージ（同じパッケージの互換の範囲が違う 2 つの版など）を持つプロジェクト（[互換の範囲が違う版の共存](../modules/packages.md#互換の範囲が違う版の共存)）
 

@@ -48,6 +48,7 @@
 - [演算子と式](./expressions/operators.md) — 算術・比較・論理・ビット・パイプライン `|>`・関数合成 `>>` / `<<` と参照オペランド
 - [関数定義とカリー化](./expressions/functions.md) — `def` シグネチャ、カリー化と部分適用、純粋関数 `pure def`、直接実行 I/O 関数 `io def`、再帰 `rec` / `and` と末尾呼び出し
 - [ラムダ式とクロージャ](./expressions/lambdas.md) — `\x y -> ...` の構文、外側スコープの環境捕捉規則、クロージャの表現と最適化
+- [関数型の書き方の性能指針](./expressions/functional-performance.md) — 実行時間が要素数の 2 乗に比例する追記・コピー・添字アクセスと `--warn perf`（`W1016`）、コールバックの渡し方、速度を測るビルド条件
 - [コントラクトと属性](./expressions/contracts-and-attributes.md) — 動的コントラクト `@requires`・`@ensures`、静的リファインメントコントラクト `@refines`・`@returns`、エフェクト属性 `@no_alloc` 等、`@newtype`・`@checked`・`@cpu`・`@cfg`・`@trusted`
 - [条件分岐（if 式）](./expressions/conditionals.md) — `if ... then ... else ...`、`elif`、`unit` を返す `else` 省略形、型の統一、分岐予測ヒント `Bool.likely` / `Bool.unlikely`
 - [反復処理（for・while）](./expressions/loops.md) — コレクション・範囲走査 `for ... in`（`..<` / `..=`）、`for ... to/downto`、`while`、`break` / `continue`

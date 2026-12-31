@@ -2,7 +2,7 @@
 
 Tsuzuri コンパイラは、1 回の実行で独立した複数のエラーを可能な限り網羅的に収集し、それぞれに安定した診断コード・原因識別子（`kind`）・正確なソース位置を付与して報告します。終了コードは正常完了が `0`、ソースエラー・外部ツール失敗・実行時トラップが `1`、CLI 引数の指定誤りが `2` です。既定では警告のみであれば終了コードは `0` のまま継続し、`--deny-warnings` 指定時のみ終了コード `1` でコード生成前に停止します。
 
-本章では、人間向けテキスト出力と機械可読な `--json` 出力の形式、関連位置・修正案・`kind` の仕組み、LSP における診断連携、およびコンパイラが発行する全 75 個のエラー・警告コードと全 `kind` 一覧を定義します。
+本章では、人間向けテキスト出力と機械可読な `--json` 出力の形式、関連位置・修正案・`kind` の仕組み、LSP における診断連携、およびコンパイラが発行する全 76 個のエラー・警告コードと全 `kind` 一覧を定義します。
 
 ## 要点
 
@@ -175,7 +175,7 @@ flowchart TD
 | `E2010` | `tsuzuri mcp` サーバーの致命的エラー（プロジェクトルートがディレクトリでない、標準入出力の切断・失敗、ワーカースレッド起動失敗） |
 | `E2011` | `tsuzuri test --doc` におけるドキュメントコメント内 ```` ```tsuzuri ```` コードフェンスの属性記法エラー（未知・重複属性、不正な URL エンコード、インデントされたフェンス、閉じ忘れ、空ブロック） |
 
-## 警告コード一覧（全 17 コード）
+## 警告コード一覧（全 18 コード）
 
 | コード | 発生条件と解消方法 |
 | --- | --- |
@@ -194,6 +194,7 @@ flowchart TD
 | `W1013` | 旧互換検査モードにおける終端付きの無修飾 `..` スライス警告（現行単一仕様では閉区間として確定） |
 | `W1014` | スライス境界・`^` オフセット（`negative_literal_range_bound`）、または組み込みコレクション・文字列添字やウィンドウ位置成分（`negative_literal_index`）に直接記述された非ゼロの負の整数リテラル。末尾からの位置指定には `^0`（末尾要素）・`^1` 等を使用する |
 | `W1015` | `--warn stack-escape` 指定時に検出される、`new` なしで `let`・`let mut` 束縛した 64 KiB 以下の非空配列・リストリテラルがスコープ外へ脱出してヒープ昇格する箇所（`implicit_stack_escape`）。`new ` を挿入する `likely` 修正案が付与され、`tsuzuri fix --applicability likely` で適用できる |
+| `W1016` | `--warn perf` 指定時に検出される、実行時間が要素数の 2 乗に比例する箇所。ループや自己末尾再帰の中で配列・文字列の全体を作り直す追記（`quadratic_append`）、所有配列 `own [T]` の残りをコピーして渡す自己呼び出し（`quadratic_array_part_copy`）、ループのカウンタによるリストの添字アクセス（`quadratic_list_index`）の 3 種類で、`help` が線形時間の書き方を示す。同じソース位置は、ジェネリック特殊化の数によらず 1 件になる（[関数型の書き方の性能指針](../expressions/functional-performance.md)） |
 | `W2001` | ビルドキャッシュの無効化通知、知識グラフの更新スキップ、PGO プロファイル不一致、`run --overflow-report --json` における整数折り返し報告（`integer_overflow_wrapped`）などのツール警告 |
 | `W2002` | `tsuzuri bindgen` が ABI 非互換などの理由で変換をスキップした C ヘッダー宣言・マクロ、Win32 のメタデータの宣言、Objective-C の宣言の通知（出力ファイルの `// skipped` 行と対応。`--objc` ではその宣言のヘッダーの位置に出る） |
 
@@ -277,6 +278,7 @@ flowchart TD
 | `W1013` | `bare_slice_range_meaning_changed`, `legacy_bare_slice_range` |
 | `W1014` | `negative_literal_index`, `negative_literal_range_bound` |
 | `W1015` | `implicit_stack_escape` |
+| `W1016` | `quadratic_append`, `quadratic_array_part_copy`, `quadratic_list_index` |
 | `W2001` | `integer_overflow_wrapped`, `tool_notice` |
 | `W2002` | `bindgen_skipped_declaration` |
 <!-- /generated:diagnostic-kinds -->

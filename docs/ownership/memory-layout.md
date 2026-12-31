@@ -181,7 +181,7 @@ $"{xs} {csv (ref xs)} {doubled (ref xs)}"
 
 - **ループ実行中のメモリ使用量**: バッファは、必要な大きさの最大 2 倍まで確保されます。配列と文字列はループを出るときにちょうどの大きさへ縮むので、ループの外へ出る値の表現は変わりません。
 - **追記のたびにちょうどの大きさで確保される形**: 追記するオペランドがその変数自身を読む場合（`Array.append (ref acc) (ref acc)`、`$"{acc},{acc.length}"`）、ループがその変数をムーブする・クロージャに捕捉する・排他借用する・要素へ書き込む場合、ループが `try` の中にある場合は、対象外です。
-- **対象外のビルド**: `-O0`・`-Os`・`-Oz`・`-g`・`--coverage`・`--overflow-report`・[`TSUZURI_SIMPLIFY=off`](../compiler/options.md#型付き-ast-簡約フラグtsuzuri_simplify) のビルドと `tsuzuri test`、およびヒープに上限のある WebAssembly（`--allocator host` 以外）では、追記のたびにちょうどの大きさで確保されます。WebAssembly が対象外であるのは、倍に増やしたバッファだけがヒープの上限を超えてトラップする変化を避けるためです。
+- **対象外のビルド**: `-O0`・`-Os`・`-Oz`・[`TSUZURI_SIMPLIFY=off`](../compiler/options.md#型付き-ast-簡約フラグtsuzuri_simplify) のビルド（`tsuzuri test` の既定は `-O0` です）、`--coverage` のビルドでカバレッジが実行回数を数える関数、`tsuzuri test -g` のランナー、およびヒープに上限のある WebAssembly（`--allocator host` 以外）では、追記のたびにちょうどの大きさで確保されます。`--trap-info`・`-g`・`--overflow-report` を指定した `-O1`〜`-O3` のビルドでは、容量を倍に増やすバッファへ置き換えられます。WebAssembly が対象外であるのは、倍に増やしたバッファだけがヒープの上限を超えてトラップする変化を避けるためです。
 - **`Vec` を明示的に使う形**: `utf8string` への追記、レコードのフィールドや `ref mut` の引数へ追記する形、再帰関数の引数として運ぶアキュムレータ（累積値）も対象外です。これらの形と、要素数が事前にわかる場合は、[`Vec`](../stdlib/collections/vec.md)（`Vec.with_cap`・`Vec.push_mut`）を明示的に使います。
 
 ## 関連項目

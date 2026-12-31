@@ -269,7 +269,7 @@ $"right={right} left={left} rows={rows}"
 
 どちらの経路でも、結果・トラップ・計算量は要素ごとの処理と同じです。
 
-ループの中で 1 つのローカル変数へ `acc = Array.append (ref acc) (ref items)` と追記する形は、`-O1`〜`-O3` のビルドで、容量を倍に増やすバッファへの追記としてコンパイルされます。対象になる形と対象外のビルドは、[ループ内の追記と容量を倍に増やすバッファ](../../ownership/memory-layout.md#ループ内の追記と容量を倍に増やすバッファ)を参照してください。
+ループの中で 1 つのローカル変数へ `acc = Array.append (ref acc) (ref items)` と追記する形は、`-O1`〜`-O3` のビルドで、容量を倍に増やすバッファへの追記としてコンパイルされます。対象になる形と対象外のビルドは、[ループ内の追記と容量を倍に増やすバッファ](../../ownership/memory-layout.md#ループ内の追記と容量を倍に増やすバッファ)を参照してください。置き換えられない追記は呼び出しのたびに配列全体をコピーするので、要素を 1 つずつ集めるときは `Vec` へ追加して `Vec.to_array` で 1 回だけ配列にします（[関数型の書き方の性能指針](../../expressions/functional-performance.md)）。
 
 ```tsuzuri run=tail%3D%5B2%2C%203%2C%20200%5D%20joined%3D7%20order%3Dtrue%20signed%3Dfalse%20zero%3Dtrue%20nan%3Dfalse
 let bytes = [1ubyte, 2ubyte, 3ubyte, 200ubyte]
