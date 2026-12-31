@@ -33,6 +33,43 @@ const { instance } = await WebAssembly.instantiate(readFileSync("./math.wasm"));
 console.log(instance.exports.tz_add(20n, 22n)); // 42n
 ```
 
+### エントリーポイントの実行（`tsuzuri_main`）
+
+`Main.tz` が次のいずれかを持つ場合、モジュールは `tsuzuri_main() -> i32` もエクスポートします。
+
+- `def main`
+- `IO<T>` の値で終わるトップレベルのコード
+- `io def` を呼び出すトップレベルのコード（ラムダ式、`IO { ... }` などのビルダーブロック、`tzroutine` の本体の中に書いた呼び出しも含みます）
+
+```tsuzuri run=42
+IO.puts "42"
+```
+
+```sh
+tsuzuri build hello --target wasm32 -o hello.wasm
+```
+
+エントリーコードは、ホストが `tsuzuri_main` を呼び出したときにだけ実行されます。標準出力へ書き込むプログラムには、ホストが `tsuzuri_io.write` を渡します。
+
+```javascript
+import { readFileSync } from "node:fs";
+
+const { instance } = await WebAssembly.instantiate(readFileSync("./hello.wasm"), {
+  tsuzuri_io: {
+    write(destination, pointer, length) {
+      const text = new TextDecoder().decode(new Uint8Array(instance.exports.memory.buffer, pointer, Number(length)));
+      process[destination === 1 ? "stdout" : "stderr"].write(text);
+      return 0; // 0 は成功
+    },
+  },
+});
+const code = instance.exports.tsuzuri_main(); // "42" と改行が出力され、0 が返る
+```
+
+- 戻り値は、`def main` と `IO<i32>` では終了コード、それ以外では `0` です。トップレベルのコードの結果は表示されず、解放されます。
+- `1 + 41` のように上のどれにも当てはまらないトップレベルのコードには、`tsuzuri_main` は作られません。`export def` もない場合は `E2004` です。
+- `--emit bindings-js` のグルーは `tsuzuri_io` の import に対応していません。グルーで読み込むモジュールでは、標準入出力を使うコードを `Main.tz` のトップレベルや `def main` に書かず、`export def` だけを公開します。
+
 ### Tsuzuri・WebAssembly・JavaScript / TypeScript の型対応
 
 | Tsuzuri の型 | 生の WASM ABI 型 | 生の JS 表現 | `--emit bindings-js` の型 |

@@ -222,6 +222,8 @@ base + offset
 - トップレベル式は暗黙の I/O 許可境界であり、`io def` 関数を直接呼び出せます。
 - 末尾式が `IO<T>` の場合はその遅延 IO アクションが 1 回実行されます（`IO<i32>` ならその値が終了コードとなり、それ以外の `IO<T>` は終了コード `0` となります）。
 
+ライブラリ出力と WebAssembly 出力では、エントリーポイントのコードは自動では実行されません。ホストが `tsuzuri_main` を呼び出して実行します。`tsuzuri_main` が作られる条件は [WebAssembly 出力](../compiler/webassembly.md#エントリーポイントの実行tsuzuri_main) を参照してください（ネイティブの `--emit object`・`shared`・`llvm`・`header` でも同じ条件です）。
+
 ## 関連項目
 
 - [インポート（using）と可視性](imports-and-visibility.md)
