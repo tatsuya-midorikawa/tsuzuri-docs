@@ -60,6 +60,7 @@ Linux では C ライブラリの種類（`gnu` = glibc 動的リンク、`musl`
 | Windows x64 / Arm64 | `*-pc-windows-msvc` / `*-gnu` | `.exe` | `.obj` | `.dll`（と `<stem>.lib`） | 対応（Win32 / Winsock2） |
 
 - **tzroutine ランタイム**: 全 9 種のネイティブターゲットで M:N スケジューラが動作します（Windows では Win32 Fiber を用いてコンテキストスイッチを行います）。
+- **メインスレッドのスタック予約**: ネイティブの実行ファイルでは、メインスレッドのスタックとして既定で 256 MiB のアドレス空間が予約されます。予約の方法は OS ごとに異なり（macOS と Windows ではリンカによって実行ファイルへサイズが記録され、Linux ではランタイムによって起動時に `RLIMIT_STACK` のソフトリミットが引き上げられます）、Linux では環境のソフトリミットより小さいスタックになりません。変更方法と OS ごとの制限は、[ネイティブのスタック予約サイズ](./options.md#ネイティブのスタック予約サイズ--stack-size--tzroutine-stack-size) を参照してください。
 - **OS API とエラーコード**: `File`・`Dir`・`Env`・`Time`・`Random`・`Process`・`Net` はすべてのネイティブターゲットで利用できます。`Os.Error.code` は macOS / Linux では POSIX の `errno`、Windows では Win32 エラーコード（または Winsock エラーコード）を保持します。
 - **macOS 専用の UI スレッド機能**: [`MainThread`](../stdlib/sync/mainthread.md)（`post`・`after`・`is_current`）およびメインスレッド専用ハンドル（`extern type main` / `extern class main`）の境界スレッド検査は macOS（`aarch64-apple-darwin`）専用です。他のネイティブターゲットでは `E2002`（`platform_unsupported_api`）、WebAssembly では `E2000`（`wasm_main_thread_unsupported`）となります。
 - **デバッグ情報（`-g`）**: Mach-O 実行ファイルの `.dwarf` バンドル生成には `dsymutil`（macOS ホスト）、MSVC 実行ファイルの `.pdb` 生成には MSVC `link.exe`（Windows ホスト）が必要なため、別 OS ホストからのクロスビルドでこれらを要する `-g` を指定すると `E2000` になります（オブジェクトや LLVM IR への DWARF 出力はどのホストからでも可能です）。なお、Windows Arm64 版の VS Code 拡張機能では編集・診断・ビルド・実行・テストがすべて動作しますが、同梱 CodeLLDB が未提供のため IDE 上のソースデバッグのみ対象外です。

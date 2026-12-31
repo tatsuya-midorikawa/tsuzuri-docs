@@ -294,6 +294,7 @@ $"{state}:{total_chars}"
 ## 関連項目
 
 - [条件分岐](./conditionals.md)
+- [関数型の書き方の性能指針](./functional-performance.md)
 - [演算子と式](./operators.md)
 - [束縛と値](./bindings-and-values.md)
 - [パターンマッチング](./pattern-matching.md)

@@ -48,6 +48,7 @@
 - [演算子と式](./expressions/operators.md) — 算術・比較・論理・ビット・パイプライン `|>`・関数合成 `>>` / `<<` と参照オペランド
 - [関数定義とカリー化](./expressions/functions.md) — `def` シグネチャ、カリー化と部分適用、純粋関数 `pure def`、直接実行 I/O 関数 `io def`、再帰 `rec` / `and` と末尾呼び出し
 - [ラムダ式とクロージャ](./expressions/lambdas.md) — `\x y -> ...` の構文、外側スコープの環境捕捉規則、クロージャの表現と最適化
+- [関数型の書き方の性能指針](./expressions/functional-performance.md) — 実行時間が要素数の 2 乗に比例する追記・コピー・添字アクセスと `--warn perf`（`W1016`）、コールバックの渡し方、速度を測るビルド条件
 - [コントラクトと属性](./expressions/contracts-and-attributes.md) — 動的コントラクト `@requires`・`@ensures`、静的リファインメントコントラクト `@refines`・`@returns`、エフェクト属性 `@no_alloc` 等、`@newtype`・`@checked`・`@cpu`・`@cfg`・`@trusted`
 - [条件分岐（if 式）](./expressions/conditionals.md) — `if ... then ... else ...`、`elif`、`unit` を返す `else` 省略形、型の統一、分岐予測ヒント `Bool.likely` / `Bool.unlikely`
 - [反復処理（for・while）](./expressions/loops.md) — コレクション・範囲走査 `for ... in`（`..<` / `..=`）、`for ... to/downto`、`while`、`break` / `continue`
@@ -222,7 +223,7 @@
 
 - [CLI とサブコマンド](./compiler/cli.md) — 配布物の導入、全 27 サブコマンドの使い方、入力解決、ビルドキャッシュ、終了コード
 - [コンパイラオプションと環境変数](./compiler/options.md) — 全フラグ・全環境変数、最適化、PGO、`--backend fast`、`TSUZURI_RANGE_FLAGS`
-- [コンパイラディレクティブと条件分岐の代替](./compiler/directives.md) — プリプロセッサ非採用の設計理由と、属性（`@cfg` を含む）・`Tsuzuri.toml`（全 9 セクション）・CLI による代替手法
+- [コンパイラディレクティブと条件分岐の代替](./compiler/directives.md) — プリプロセッサ非採用の設計理由と、属性（`@cfg` を含む）・`Tsuzuri.toml`（全 10 セクション）・CLI による代替手法
 - [対応プラットフォームとクロスコンパイル](./compiler/platforms.md) — サポート対象 5 環境、全 9 ネイティブトリプル、同梱ツールチェーン / `TSUZURI_SYSROOT` によるクロスビルド手順、`check --target` による開発機と違うターゲットの検査
 - [macOS アプリケーションバンドル（`--emit app`）](./compiler/macos-app-bundle.md) — `Name.app` の生成、`[macos]` マニフェスト設定、`Info.plist`、ad-hoc・Developer ID のコード署名と Hardened Runtime、`tsuzuri notarize` による公証、`.dSYM`、アトミック置換
 

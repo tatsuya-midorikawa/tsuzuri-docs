@@ -16,7 +16,7 @@ Tsuzuri における**パッケージ**は、複数のモジュール・外部�
 
 ## `Tsuzuri.toml` の全セクション仕様
 
-`Tsuzuri.toml` は決定論的に解析できる厳格な TOML サブセットを採用しています（最大 1 MiB、超過は `E1017`、シンボリックリンクは `E1011`）。最初に `[package]` セクションを置き、続けて `[dependencies]`・`[sources]`・`[registry]`・`[capabilities]`・`[wasm]`・`[native]`・`[windows]`・`[macos]` の各セクションを任意の順序で最大1回ずつ記述できます。未知のセクション・未知のキー・複数行配列は原因の行・列を指す `E0002` となります。
+`Tsuzuri.toml` は決定論的に解析できる厳格な TOML サブセットを採用しています（最大 1 MiB、超過は `E1017`、シンボリックリンクは `E1011`）。最初に `[package]` セクションを置き、続けて `[dependencies]`・`[sources]`・`[registry]`・`[capabilities]`・`[wasm]`・`[stack]`・`[native]`・`[windows]`・`[macos]` の各セクションを任意の順序で最大1回ずつ記述できます。未知のセクション・未知のキー・複数行配列は原因の行・列を指す `E0002` となります。
 
 ```toml
 [package]
@@ -42,6 +42,10 @@ allow = ["env", "fs", "net", "stdio", "time"]
 [wasm]
 max-memory = "64MiB"
 stack-size = "2MiB"
+
+[stack]
+main = "512MiB"
+tzroutine = "16MiB"
 
 [native]
 link = ["csrc/bridge.c"]
@@ -71,9 +75,10 @@ resources = ["assets/help"]
 
 `[package]` セクションに上記以外の未知のキーを指定すると `E0002` エラーになります。ルートパッケージとすべての依存パッケージは、同一の単一言語仕様に従って解析・型検査されます。
 
-### ターゲット別ビルド設定セクション（`[wasm]`・`[native]`・`[windows]`・`[macos]`）
+### ターゲット別ビルド設定セクション（`[wasm]`・`[stack]`・`[native]`・`[windows]`・`[macos]`）
 
 - **`[wasm]`**: ルートパッケージの WebAssembly ビルド・テスト時の既定メモリ設定です。`max-memory`（既定 `"16MiB"`）と `stack-size`（既定 `"1MiB"`）をバイト数または `KiB` / `MiB` / `GiB` 単位の文字列で指定します（`"MB"` 等は `E0002`）。CLI フラグ `--wasm-max-memory` / `--wasm-stack-size` が優先されます。
+- **`[stack]`**: ルートパッケージを `build`・`run` でネイティブの実行ファイルにするときの、スタック予約サイズの既定値です。`main`（メインスレッド。既定 `"256MiB"`、`"1MiB"` 以上 `"512MiB"` 以下）と `tzroutine`（静的な上限が求まらない tzroutine。既定 `"8MiB"`、`"1MiB"` 以上 `"1GiB"` 以下）を、64 KiB の倍数のバイト数または `KiB` / `MiB` / `GiB` 単位の文字列で指定します。書式の誤り（`"64MB"` など）と範囲外の値は `E0002`（`invalid_stack_size`）です。CLI フラグ `--stack-size` / `--tzroutine-stack-size` が優先され、依存パッケージの `[stack]` は読み込まれません。予約の方法と既知の制限は [ネイティブのスタック予約サイズ](../compiler/options.md#ネイティブのスタック予約サイズ--stack-size--tzroutine-stack-size) を参照してください。
 - **`[native]`**: C ABI 連携用のリンク入力を1行配列で指定します。`link`（C ソースやオブジェクトの相対パス）、`libraries`（`lib` 接頭辞や拡張子を除いたシステムライブラリ名、例: `["m"]`）、`search`（ライブラリ探索ディレクトリの相対パス）を合計 256 個まで記述できます。依存パッケージが `[native]` を持つ場合、親側の依存エントリで明示的に `native = true` を指定しなければ `E2000` で拒否されます。`[native]` のパスは書いたマシンのものなので、`[native]` を持つパッケージは `.tzlib` に書き出せません（`E2000`）。
 - **`[windows]`**: Windows 実行ファイル（`--emit exe`）の PE サブシステムとして `subsystem = "console"` または `"windows"` を指定します（非 Windows ターゲットやライブラリ出力では無視されます）。
 - **`[macos]`**: ルートパッケージにおける macOS 向けビルド設定です。Mach-O の最小対応 OS バージョンを指定する `min_version`（`"12.0"` 以降、省略時は `"12.0"`）と、アプリケーションバンドル出力（`tsuzuri build --emit app`）用のキー `bundle_id`・`name`・`version`・`build`・`icon`・`resources`・`embed`・`info_plist`・`category`・`ui_element`、およびその署名のキー `sign_identity`・`entitlements`・`hardened_runtime`・`timestamp`（Developer ID 署名・Hardened Runtime・安全なタイムスタンプ。`timestamp = true` は `sign_identity` が `"-"` 以外のときだけ）を記述します。秘密（公証の資格情報）はマニフェストに置かず、`tsuzuri notarize --keychain-profile` にキーチェーンのプロファイル名だけを渡します。値の構文検査は出力種別にかかわらず常時行われ（不正値は `E0002`）、バンドル用キーは `--emit app` でのみ使用されます。`bundle_id` は `--emit app` で必須であり、省略したキーを `[package]` から暗黙補完することはありません。ファイルパスはパッケージルートからの相対パスで指定します（詳細は [macOS アプリケーションバンドル](../compiler/macos-app-bundle.md) を参照）。
@@ -244,7 +249,7 @@ tsuzuri build geometry-core --emit tzlib -o vendor/geometry-core-0.2.0.tzlib
 - **入るファイル**: `Tsuzuri.toml` と、モジュールの探索が見つけるソースです。`.` で始まる要素のあるパス、知識グラフのディレクトリ、依存パッケージのディレクトリ、`Tsuzuri.lock`、ほかの拡張子のファイルは入りません。`[sources]` を持つパッケージでは、すべてのターゲットのソースが入り、`excludes` のディレクトリ（`common` にディレクトリを並べたときは、どのキーにも書いていないディレクトリも）は入りません。型検査しないほかのターゲットのソースに構文エラーがあると、そのファイルの位置の `E0002` で止まります。
 - **改行**: `\r\n` は `\n` に直してから格納されるので、同じパッケージからはどのホストでも 1 バイトも違わない `.tzlib` ができます。`\n` が続かない `\r` を含むファイルは `E2007`（`tzlib_invalid`）です。
 - **書き出せないパッケージ**: `Tsuzuri.toml` のないディレクトリやファイルは `E2000`（`project_manifest_missing`）、`[native]` を持つパッケージは `E2000`（`native_link_setting_not_allowed`）です（`extern` の `@link("...")` はソースの一部なので入ります）。ディレクトリを指す path 依存と git 依存は `E1011`（`dependency_kind_not_allowed`）です。ASCII の大文字・小文字だけが違うパスを持つパッケージと、path 依存のパスに `\` か `:` を含むパッケージは `E2007`（`tzlib_invalid`）です（`\` を区切りに、`:` をドライブ名に読むのは Windows だけで、ホストによって指すファイルが変わるためです）。
-- **使えないオプション**: `.tzlib` はどのターゲットのビルドも読むソースなので、コード生成のオプションは `E2000` です。`--target`、`-O0`〜`-O3`、`-Os`、`-Oz`、`--cpu`、`--backend`、`--lto`、`-g`、`--debug-output`、`--debug-map`、`--strip`、`--trap-info`、`--trap-mode`、`--overflow-report`、`--allocator`、`--freestanding`、`--subsystem`、`--cet-compat`、`--cf-guard`、`--wasm-feature`、`--wasm-host`、`--wasm-max-memory`、`--wasm-stack-size`、`--wasm-opt`、`--emit-relocs`、`--profile-generate`、`--profile-use`、`--bolt-use`、リンク入力（`--link`、`-l`、`-L`、`--framework`、`-F`、`--rpath`）が当たります。`--deny-warnings`、`--warn`、`--json`、`--no-cache`、`--no-server`、`--kg`、`--no-kg`、`--kg-dir` は使えます。
+- **使えないオプション**: `.tzlib` はどのターゲットのビルドも読むソースなので、コード生成のオプションは `E2000` です。`--target`、`-O0`〜`-O3`、`-Os`、`-Oz`、`--cpu`、`--backend`、`--lto`、`-g`、`--debug-output`、`--debug-map`、`--strip`、`--trap-info`、`--trap-mode`、`--overflow-report`、`--allocator`、`--freestanding`、`--subsystem`、`--cet-compat`、`--cf-guard`、`--wasm-feature`、`--wasm-host`、`--wasm-max-memory`、`--wasm-stack-size`、`--wasm-opt`、`--stack-size`、`--tzroutine-stack-size`、`--emit-relocs`、`--profile-generate`、`--profile-use`、`--bolt-use`、リンク入力（`--link`、`-l`、`-L`、`--framework`、`-F`、`--rpath`）が当たります。`--deny-warnings`、`--warn`、`--json`、`--no-cache`、`--no-server`、`--kg`、`--no-kg`、`--kg-dir` は使えます。
 
 ### 依存としての `.tzlib`
 

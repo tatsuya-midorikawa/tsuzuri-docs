@@ -293,6 +293,53 @@ rolling_hash [1, 2, 3]
 
 なお、早期リターン `return` 自体は `alloc`・`copy`・`trap`・`diverge` のいずれの効果も追加せず、確保を行わない `Iterator.next` とループ本体による `for ... in` は `@no_alloc` を通過します。同様に、所有値引数を取る名前付き関数（利用者の `def`・ジェネリック `def`・組み込み関数）を `Array` / `List` の既定読み取りコールバックへ渡す際の引数適合アダプタも捕捉環境を持たない直接呼び出しとして生成されるため、`alloc` 効果を追加せず `@no_alloc` を通過します（関数本体が確保する場合や部分適用は `E1031`）。高階関数に効果属性を付けた場合、引数として受け取ったコールバック関数の効果は**呼び出し箇所**で検査されます。そのため、コールバック引数を呼ぶ効果属性付き関数を未適用の関数値としてレコードに格納したり返却したりすると、呼び出し側を追跡できなくなるため `E1031`（`effect_unknown_callee`）で拒否されます。1 回の解析で 65,536 関数または 16,777,216 式を超えると `E1017`（`effect_summary_limit`）になります。また、一度も実体化されないジェネリック関数や `const def` に付けた場合は `W1008` で通知されます。
 
+### パイプラインの効果
+
+パイプライン `x |> f a` は、対応する呼び出し `f a x` と同じ効果を持つ式として検査されます。
+
+- 名前付き関数へすべての引数が渡るパイプライン（2 引数の `add` に対する `x |> add 1`）は 1 回の直接呼び出しになり、部分適用のクロージャが生成されないため、`@no_alloc` を通過します。関数型の引数 `f` に対する `n |> f` も、`f n` と同じく関数値が複製されないため通過します。
+- 結果がまだ引数を受け取るパイプライン（2 引数の `add` に対する `x |> add`、3 引数の `add3` に対する `x |> add3 1`）と、右辺が関数値の部分適用であるパイプライン（引数やローカル束縛の関数値 `g` に対する `x |> g a`）は、クロージャが生成されるため `alloc` 効果を持ちます。`@no_alloc` の関数では `E1031`（`effect_alloc_in_no_alloc`）になります。
+
+```tsuzuri run=25
+def add :: i64 -> i64 -> i64 = \a b ->
+    a + b
+
+def add3 :: i64 -> i64 -> i64 -> i64 = \a b c ->
+    a + b + c
+
+@no_alloc
+def bump :: i64 -> i64 = \n ->
+    n |> add 1 |> add3 1 2
+
+@no_alloc
+def apply_twice :: (i64 -> i64) -> i64 -> i64 = \f n ->
+    n |> f |> f
+
+bump 10 + apply_twice (add 5) 1
+```
+
+次の `partial` は、パイプラインの結果が 1 引数の関数値になるため、`@no_alloc` を通過しません。
+
+```text
+def add :: i64 -> i64 -> i64 = \a b ->
+    a + b
+
+@no_alloc
+def partial :: i64 -> (i64 -> i64) = \n ->
+    n |> add
+```
+
+```text
+./Main.tz:6:5: error[E1031]: 'Main.partial' is marked '@no_alloc' but this expression needs a closure environment; use a named function, or a lambda that captures nothing
+  6 |     n |> add
+    |     ^
+  note: required by this attribute
+    --> ./Main.tz:4:1
+  4 | @no_alloc
+    | ^
+  help: use a named function, or a lambda that captures nothing
+```
+
 ---
 
 ## FFI・レイアウト・JSON・ビルダー別名属性

@@ -14,7 +14,7 @@ Tsuzuri 2026.12.30+stable.2 には、C/C++ の `#if`・`#ifdef`・`#define`・`#
 
 - ソースコードのトークン列をコンパイル前に書き換えるマクロや、テキストを切り落とす条件付きコンパイル指令は存在しません。ターゲットごとの切り替えは、ディレクトリ単位の `Tsuzuri.toml` の `[sources]` と、宣言単位の `@cfg(...)` 属性で書きます。どちらも条件の成り立たない分岐まで構文解析するので、エディタ・LSP・フォーマッター・コンパイラは常に同一の構文木を扱います。
 - コンパイル時定数・オーバーフロー検査・CPU 命令セット別の多重実装・ターゲットごとの宣言の選択・C 構造体レイアウトなどは、`@` で始まる**属性（アトリビュート）**や宣言キーワードとして構文の一部で記述します。
-- パッケージ構成・依存関係・ソースのディレクトリ・リンク設定・権限ポリシー・ターゲット既定値は `Tsuzuri.toml` の全 9 セクション（`[package]`・`[dependencies]`・`[sources]`・`[wasm]`・`[native]`・`[registry]`・`[capabilities]`・`[windows]`・`[macos]`）で宣言的に管理します。
+- パッケージ構成・依存関係・ソースのディレクトリ・リンク設定・権限ポリシー・ターゲット既定値は `Tsuzuri.toml` の全 10 セクション（`[package]`・`[dependencies]`・`[sources]`・`[wasm]`・`[stack]`・`[native]`・`[registry]`・`[capabilities]`・`[windows]`・`[macos]`）で宣言的に管理します。
 - 特定の警告コードだけをソース行単位で握り潰す `#nowarn` はありません。未使用束縛は `_` 接頭辞で明示し、CI 等で警告をエラー扱いにする場合は `--deny-warnings` を使用します。
 
 ## プリプロセッサを排した理由
@@ -110,7 +110,7 @@ if String.len (config_dir ()) > 0 then "ok" else "empty"
 
 ## `Tsuzuri.toml` によるプロジェクト設定
 
-ビルド設定のプロジェクト既定値や依存関係は、ルートの `Tsuzuri.toml` に記述します。パーサは先頭の必須セクション `[package]` に続き、任意の `[dependencies]`・`[sources]`・`[wasm]`・`[native]`・`[registry]`・`[capabilities]`・`[windows]`・`[macos]` をそれぞれ高々 1 回受け付けます。未知のセクション・キーや重複セクションは `E0002` になります（`#` は TOML の行コメントです）。
+ビルド設定のプロジェクト既定値や依存関係は、ルートの `Tsuzuri.toml` に記述します。パーサは先頭の必須セクション `[package]` に続き、任意の `[dependencies]`・`[sources]`・`[wasm]`・`[stack]`・`[native]`・`[registry]`・`[capabilities]`・`[windows]`・`[macos]` をそれぞれ高々 1 回受け付けます。未知のセクション・キーや重複セクションは `E0002` になります（`#` は TOML の行コメントです）。
 
 ```toml
 [package]
@@ -137,6 +137,10 @@ index = "https://example.org/tsuzuri-index.git"
 max-memory = "64MiB"
 stack-size = "1MiB"
 
+[stack]
+main = "256MiB"
+tzroutine = "8MiB"
+
 [native]
 link = ["vendor/host.o"]
 libraries = ["sqlite3"]
@@ -160,6 +164,7 @@ bundle_id = "dev.example.shop"
 | `[sources]` | `common`、`excludes`、`macos`、`windows`、`linux`、`unix`、`wasm` | ターゲットごとに読むソースのディレクトリと、パッケージに含めないディレクトリ（[ターゲット別のソース（`[sources]`）](../modules/packages.md#ターゲット別のソースsources) 参照） |
 | `[registry]` | `index`（必須）、`rev`（任意） | レジストリ依存を解決する Git インデックスリポジトリの URL（[パッケージ管理](../modules/packages.md) 参照） |
 | `[wasm]` | `max-memory`、`stack-size` | WebAssembly のメモリ上限とスタックサイズの既定値（CLI フラグ指定時は CLI 側が優先） |
+| `[stack]` | `main`、`tzroutine` | ネイティブ実行ファイルのメインスレッドと、静的な上限が求まらない tzroutine のスタック予約サイズの既定値（CLI フラグ指定時は CLI 側が優先。[ネイティブのスタック予約サイズ](./options.md#ネイティブのスタック予約サイズ--stack-size--tzroutine-stack-size) 参照） |
 | `[native]` | `link`、`libraries`、`search` | ネイティブ実行ファイル・共有ライブラリにリンクする相対オブジェクトパス、ライブラリ名、探索パス |
 | `[capabilities]` | `allow` | ルートパッケージが使用を許可する権限名の配列（9 種の権限語彙から指定。省略時は権限検査を行わない） |
 | `[windows]` | `subsystem` | Windows 実行ファイルの既定 PE サブシステム（`"console"` または `"windows"`。非 Windows ビルドでは無視） |
@@ -170,7 +175,7 @@ bundle_id = "dev.example.shop"
 Tsuzuri には特定の警告コードを行単位・ファイル単位で無効化する `#nowarn` や `#[allow(...)]` はありません。警告はそれぞれ原因に即したコード修正で解消します。
 
 - **未使用の変数・引数（`W1001`）**: 意図的に使用しない束縛は `_` または `_unused` のようにアンダースコアで始めます（`tsuzuri fix` でも自動付与できます）。
-- **オプトイン警告の有効化**: 配列やリストの暗黙コピー（`W1006`）は `--warn implicit-copy`、`@trusted` 未付与の `extern` 使用（`W1010`）は `--warn untrusted-extern`、強制アンラップの使用（`W1011`）は `--warn unwrap` を指定したときのみ報告されます。
+- **オプトイン警告の有効化**: 配列やリストの暗黙コピー（`W1006`）は `--warn implicit-copy`、`@trusted` 未付与の `extern` 使用（`W1010`）は `--warn untrusted-extern`、強制アンラップの使用（`W1011`）は `--warn unwrap`、スタック上のリテラルのヒープ昇格（`W1015`）は `--warn stack-escape`、実行時間が要素数の 2 乗に比例する追記・コピー・添字アクセス（`W1016`）は `--warn perf` を指定したときのみ報告されます。
 - **警告のエラー化（`--deny-warnings`）**: CI などで警告を 1 件も許容したくない場合は `--deny-warnings` を渡します。警告が出た時点でコード生成や実行を行わずに終了コード `1` で停止します。なお、コンパイラのバージョンアップや依存先の `@deprecated` 追加によって新たな警告が増える可能性があるため、警告の有無自体は互換性保証の対象外です（[安定性と互換性ポリシー](./stability.md) 参照）。
 
 ## 他言語との対応比較

@@ -470,6 +470,7 @@ $"letters={letters} via_iter={via_iter}"
 - [標準ライブラリの設計規約と引数の順序](../conventions.md)
 - [Array](./array.md)
 - [List](./list.md)
+- [関数型の書き方の性能指針](../../expressions/functional-performance.md)
 - [Seq](./seq.md)
 - [所有権とムーブ](../../ownership/ownership-and-move.md)
 - [借用と参照](../../ownership/borrowing.md)
