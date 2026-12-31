@@ -9,7 +9,8 @@ Tsuzuri はプロジェクト内の全モジュールを自動認識するため
 - 標準ライブラリ `std` は全ファイルで暗黙に可視であり、基本モジュール（常時ロード）と専門モジュール（コードから参照されたときのみ自動ロードされる opt-in モジュール）に分かれている。
 - `Tsuzuri.toml` を持つパッケージのコードが名前で参照できるのは、自身のモジュール、`[dependencies]` に直接書いたパッケージ、`std` だけである。間接依存のパッケージは名指しできない。
 - 宣言の可視性は既定で**公開（public）**であり、モジュール内に隠蔽する宣言にのみ `private` を付与する（`internal` のようなパッケージ内限定キーワードは存在しない）。ホスト環境（C ABI / WebAssembly）向けのシンボル公開には `export def` を用いる（ホストのシンボルになるのはルートパッケージの `export def` だけ）。
-- 公開シグネチャから `private` 型を漏洩させると `E1022` となる。標準ライブラリのオペークレコードや、`private record` と公開関数を組み合わせたカプセル化によって型の不変条件を保護できる。
+- 公開シグネチャから `private` 型を漏洩させると `E1022` となる。標準ライブラリのオペークレコード、`private record` と公開関数の組み合わせ、またはパッケージ境界でフィールドとバリアントを秘匿する `@opaque` 属性によって型の不変条件を保護できる。
+- クローズド配布パッケージ（`.tzapi`）では、トップレベル公開関数のうち `@inlinable` を付与した宣言のみが本体を保持し（例外として型クラスの既定メソッドおよびジェネリック `instance` のメソッド本体も `@inlinable` なしで保持される）、`@inlinable` 宣言から `private` 宣言や `@opaque` 型の内部表現を参照すると `E1004` で拒否される。
 
 ## `using` 宣言と名前の衝突解決
 
@@ -138,10 +139,38 @@ Tsuzuri の可視性モデルは非常に簡潔であり、宣言の可視性は
 
 ### ユーザーモジュールにおける不変条件保護パターン
 
-ユーザー定義の公開 `record` では個別のフィールドだけに `private` を付ける構文はありません（公開 `record` の全フィールドは公開されます）。そのため、ユーザーモジュールで不変条件を保護する場合は次の2つのパターンを使い分けます。
+ユーザー定義の公開 `record` では個別のフィールドだけに `private` を付ける構文はありません（通常の公開 `record` の全フィールドは公開されます）。そのため、ユーザーモジュールで不変条件を保護する場合は次の 3 つのパターンを使い分けます。
 
 1. **モジュール内部への表現隠蔽（`private record` + ハンドル/操作関数）**: 内部状態そのものを `private record` やモジュール内部の検証済み構造に閉じ込め、公開 API ではプリミティブ識別子や公開ラッパーを介した操作関数だけを公開します。
-2. **スマートコンストラクタ規約（`make` / `try_create`）**: 値オブジェクトとして受け渡すレコードでは、検証する構築関数（`Result` や `Maybe` を返す `try_create`）を同モジュールに用意し、境界で不変条件を検査します。
+2. **パッケージ境界での内部表現秘匿（`@opaque` 属性）**: 単相の公開 `record` または `union` の直前に `@opaque` を付与すると、宣言元パッケージ内の複数モジュールからは構築・フィールド参照・更新・パターン分解を行える一方で、別パッケージからはそれらの内部操作がすべて `E1004`（`opaque_type_internals_private`）で拒否されます。`.tzapi` コンテナへ書き出す際もフィールド・バリアント定義が除去され、匿名化された ABI レイアウトのみが配布されます（詳細は[クローズド配布パッケージ（`.tzapi`）](packages.md#クローズド配布パッケージtzapi)および[コントラクトと属性](../expressions/contracts-and-attributes.md#パッケージ配布とカプセル化属性inlinableopaque)を参照してください）。
+3. **スマートコンストラクタ規約（`make` / `try_create`）**: 値オブジェクトとして受け渡すレコードでは、検証する構築関数（`Result` や `Maybe` を返す `try_create`）を同モジュールに用意し、境界で不変条件を検査します。
+
+また、`.tzapi` として配布するパッケージで公開関数の本体をパッケージ境界越しにインライン展開・単相化させる場合は、`@inlinable` 属性を明示します。`@inlinable` が付いた宣言のシグネチャ・コントラクト・本体から `private` 宣言や自パッケージの `@opaque` 型の内部表現を参照すると `E1004`（`inlinable_references_private`）になります。
+
+次の例では、パッケージ内で共有しつつ外部パッケージへはフィールドを秘匿する `@opaque` レコードと、公開関数経由でのみ操作する `@inlinable` 関数の組み合わせを示しています。
+
+```tsuzuri project=opaque-pkg file=Account.tz
+namespace Acme
+
+@opaque
+record Balance { cents: i64 }
+
+def of_cents :: i64 -> Balance = \cents ->
+    Balance { cents: if cents < 0 then 0 else cents }
+
+def cents :: ref Balance -> i64 = \b -> b.cents
+
+@inlinable
+def doubled_cents :: ref Balance -> i64 = \b ->
+    cents b * 2
+```
+
+```tsuzuri project=opaque-pkg file=Main.tz run=84
+namespace Acme
+
+let b = Account.of_cents 42
+Account.doubled_cents (ref b)
+```
 
 次の例では、内部のトークン表現を `Auth::Session` モジュール内の `private record` に閉じ込め、検証を通過した公開 ID のみを発行・照合しています。
 

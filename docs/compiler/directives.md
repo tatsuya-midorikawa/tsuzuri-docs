@@ -105,6 +105,9 @@ if String.len (config_dir ()) > 0 then "ok" else "empty"
 | `@trusted [pure no_alloc ...]` | `extern def` / `extern type` | 人間がコントラクトを確認した外部宣言の記録と効果解析への性質付与 |
 | `@c_layout` / `@c_layout(pack = N)` | `record` | C 構造体とバイト単位で一致するフィールド配置・パディングを指定（`N` は `1`・`2`・`4`・`8`・`16`） |
 | `@count(pos, kind)` | `extern def` | `pos` 番目のスライス・文字列引数の長さ引数の整数幅（`i32`・`i32u`・`i64`・`i64u`）または省略（`none`）を指定 |
+| `@must_consume` / `@consumes` | `record`・`union`・`extern type` / `extern def` | 値の全経路明示消費を強制する型属性と、所有ハンドル消費を宣言する FFI 属性 |
+| `@inlinable` | トップレベル公開 `def` | `.tzapi` コンテナへ関数本体を保持することを許可（公開ジェネリック・`const def`・`.tc` ビルダー操作では `.tzapi` 出力時に必須） |
+| `@opaque` | 公開の単相 `record`・`union` | フィールド・バリアントをパッケージ外から秘匿し、`.tzapi` では匿名化 ABI レイアウトのみを公開 |
 | `@json "name"` | `record` フィールド / `union` ケース | `Encode` / `Decode` `deriving` 指定時の JSON キー名・タグ名をカスタマイズ |
 | `@alias name` | `.tc` ビルダーファイル | コンピュテーション式ビルダーの小文字別名を定義 |
 
@@ -160,7 +163,7 @@ bundle_id = "dev.example.shop"
 | セクション | 指定可能なキー | 役割 |
 | --- | --- | --- |
 | `[package]` | `name`（必須）、`version`（必須）、`namespace` | パッケージ名、バージョン、既定名前空間 |
-| `[dependencies]` | `<パッケージ名> = { ... }` | ローカル相対パス依存（`path` にパッケージのディレクトリまたは `.tzlib` ファイル、任意の `native = true`）、コミット固定 Git 依存（`git` + `rev`）、レジストリ依存（`version`）、URL と内容のハッシュで固定した `.tzlib` 依存（`tzlib` + `sha256`）。取得元の前に実パッケージ名 `package`、後ろに名前空間の別名 `namespace` と許可権限 `capabilities = [...]` を併記可能（最大 1,024 個） |
+| `[dependencies]` | `<パッケージ名> = { ... }` | ローカル相対パス依存（`path` にパッケージのディレクトリ・`.tzlib`・`.tzapi`、任意の `native = true` または `tzmod`）、コミット固定 Git 依存（`git` + 40 桁 SHA-1 または 64 桁 SHA-256 の `rev`）、レジストリ依存（`version`）、URL と内容ハッシュで固定した `.tzlib` 依存（`tzlib` + `sha256`）および `.tzapi` 依存（`tzapi` + `sha256`、任意で `tzmod` + `tzmod_sha256`）。取得元の前に実パッケージ名 `package`、後ろに名前空間の別名 `namespace` と許可権限 `capabilities = [...]` を併記可能（最大 1,024 個） |
 | `[sources]` | `common`、`excludes`、`macos`、`windows`、`linux`、`unix`、`wasm` | ターゲットごとに読むソースのディレクトリと、パッケージに含めないディレクトリ（[ターゲット別のソース（`[sources]`）](../modules/packages.md#ターゲット別のソースsources) 参照） |
 | `[registry]` | `index`（必須）、`rev`（任意） | レジストリ依存を解決する Git インデックスリポジトリの URL（[パッケージ管理](../modules/packages.md) 参照） |
 | `[wasm]` | `max-memory`、`stack-size` | WebAssembly のメモリ上限とスタックサイズの既定値（CLI フラグ指定時は CLI 側が優先） |

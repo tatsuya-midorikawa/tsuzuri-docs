@@ -22,7 +22,7 @@
 | `--` | — | これ以降の引数をすべてオプションではなくファイル・ディレクトリパスとして解釈 |
 | `-o PATH`, `--output PATH` | 入力の拡張子を置換したパス | 成果物の出力ファイルパス（`doc` では必須の出力ディレクトリ、`bindgen` では必須の `.tz` ファイル（`--winmd`・`--objc` では必須の出力ディレクトリ）、`test` では `-g` 併用時のランナー出力先）。親ディレクトリは自動作成される |
 | `--target native\|wasm32\|wasm64\|TRIPLE` | `native` | コード生成ターゲット。`build`・`test`（全ターゲット）、`run`（ネイティブのみ）、`bench`（ホスト同一ターゲットのみ）で有効。`check`・`audit` は全ターゲットを受け付け、コードを生成せずにそのターゲットのソース（`Tsuzuri.toml` の `[sources]` と宣言の `@cfg` が選ぶもの）を検査する。`TRIPLE` には対応 5 環境の 9 種のネイティブトリプルを指定可能（[対応プラットフォームとクロスコンパイル](./platforms.md) 参照） |
-| `--emit KIND` | ネイティブは `exe`、WASM は `wasm` | `build` 専用。`exe`・`object`・`llvm`・`header`・`wasm`・`wgsl`・`wgsl-relaxed`・`spirv`・`spirv-relaxed`・`shared`・`bitcode`・`bindings-js`・`bindings-cs`・`bindings-py`・`bindings-cpp`・`bindings-swift`・`app`・`tzlib` の 18 種から選択 |
+| `--emit KIND` | ネイティブは `exe`、WASM は `wasm` | `build` 専用。`exe`・`object`・`llvm`・`header`・`wasm`・`wgsl`・`wgsl-relaxed`・`spirv`・`spirv-relaxed`・`shared`・`bitcode`・`bindings-js`・`bindings-cs`・`bindings-py`・`bindings-cpp`・`bindings-swift`・`app`・`tzlib`・`tzmod`・`tzapi` の 20 種から選択 |
 | `--subsystem console\|windows` | `[windows]` の設定、未設定時は `console` | Windows ネイティブ実行ファイル（`build --emit exe` および `run`）の PE サブシステム。`windows` はコンソールウィンドウを生成しない。非 Windows ターゲットや `exe` 以外での指定は `E2000` |
 
 ### 最適化・コード生成バックエンド・サイズ削減・PGO
@@ -32,7 +32,7 @@
 | `-O0`, `-O1`, `-O2`, `-O3` | `build` / `run` / `script` / `bench` は `-O3`、`test` / `repl` は `-O0` | LLVM 最適化レベル。数値の丸め・NaN・符号付きゼロ・折り返し・トラップの意味を完全に保持 |
 | `-Os`, `-Oz` | 未指定時は `-O3` | `build`・`run` 専用。コードサイズを優先する LLVM 最適化（型付き AST 簡約はループ融合が成立した関数だけに適用し、IR 関数定義へ `optsize`／`minsize` 属性を付与。`-Oz` はより強くサイズを縮小） |
 | `--cpu generic\|native` | `generic` | `build`・`run`・`repl`・`script` のネイティブコード生成における CPU 命令セット選択。`native` はビルド機の ISA（AVX2 / AVX512-FP16 / SVE 等）を使用する（クロスコンパイル時は使用不可） |
-| `--backend llvm\|fast` | `-O0` の適格な `build`・`run` は自動 `fast`（`test` やその他は `llvm`） | `build`・`run`・`test` のコード生成器。`fast` は `-O0` の LLVM IR を Clang を介さずコンパイラ内蔵バックエンド（ネイティブ全 5 ホストは Cranelift、`wasm32` は直接命令出力）で機械語へ変換（既定ビルドで有効。未指定の `-O0` `build`・`run` では対応構成で自動選択され、非対応構成は透過的に `llvm` へフォールバック。`test` は既定で `llvm` であり、`--backend fast` を明示すれば使用可。`--profile-*`・`--emit-relocs`・`--bolt-use` 等は `llvm` 専用） |
+| `--backend llvm\|fast` | `-O0` の適格な `build`・`run` は自動 `fast`（`test` やその他は `llvm`） | `build`・`run`・`test` のコード生成器。`fast` は `-O0` の LLVM IR を Clang を介さずコンパイラ内蔵バックエンド（ネイティブ全 5 ホストは Cranelift、`wasm32` は直接命令出力）で機械語へ変換（既定ビルドで有効。未指定の `-O0` `build`・`run` では対応構成で自動選択され、非対応構成や `.tzapi` 依存リンク時は透過的に `llvm` へフォールバック。`test` は既定で `llvm` であり、`--backend fast` を明示すれば使用可。`build --emit tzmod` でも `-O0` 時に指定可。`--profile-*`・`--emit-relocs`・`--bolt-use` 等は `llvm` 専用） |
 | `--debug-map` | オフ | `build` の macOS の `-g` 付き `--emit exe` と、`test --index N -g -o PATH` のランナー専用。ビルドを codegen unit に分割し、DWARF をビルドキャッシュの unit のオブジェクト（`units/`）に残して、`dsymutil` の実行と `<output>.dwarf` の生成を省略（全 unit のオブジェクトをキャッシュに保持できないビルドは `.dwarf` を生成。[デバッグ](./debugging.md#macos-の-debug-map-ビルド--debug-map)） |
 | `--strip` | オフ | `build` のネイティブ `--emit exe` 専用。リンク時にローカルシンボルを除去（`-g` とは併用不可、Windows リンクでは無変更） |
 | `--wasm-opt` | オフ | `build --target wasm32 --emit wasm` 専用。リンク後の `.wasm` に Binaryen の `wasm-opt -Oz` を適用（`-g`・`threads`・`wasm64` とは併用不可） |
@@ -108,7 +108,7 @@
 | `repl` | `--timeout SECONDS` | 1 評価あたりの実行時間上限（0 は無制限、既定 `10`、最大 `3600`） |
 | `serve` | `--idle-timeout SECONDS` | 無通信時にサーバーを自動停止する秒数（1〜86,400、既定 `1800`） |
 | `serve` | `--status` / `--stop` | 指定ディレクトリの常駐ビルドサーバーの状態 JSON 取得、または停止要求 |
-| `publish` | `--git URL`, `--rev COMMIT` | 公開対象の Git リポジトリ URL と 40 桁コミットハッシュを指定 |
+| `publish` | `--git URL`, `--rev COMMIT` | 公開対象の Git リポジトリ URL と 40 桁（SHA-1）または 64 桁（SHA-256）のコミットハッシュを指定 |
 | `publish` | `--tzlib-url URL` | `git`・`rev` の代わりに、`.tzlib` を置く URL（`https://` か `file:///`、最後の要素が `.tzlib` で終わる名前）を持つ index の項目を出力（URL の誤りは `E2000` `invalid_publish_tzlib_url`、`--git`・`--rev` との併用は `E2000`）。入力はパッケージのディレクトリかその `.tzlib` で、URL のファイルは取得しない（[`.tzlib` として公開する](../modules/packages.md#tzlib-として公開する--tzlib-url)） |
 | `publish` | `--tzlib FILE` | `--tzlib-url` と併用し、`FILE` の `.tzlib` の内容のハッシュが入力のディレクトリと一致することを確認（不一致は `E2007` `published_package_mismatch`） |
 | `notarize` | `--keychain-profile NAME` | 必須（1 回だけ）。`xcrun notarytool store-credentials` で作ったキーチェーンのプロファイル名。`notarytool` に名前だけを渡し、秘密は受け取らない（[公証](./macos-app-bundle.md#公証tsuzuri-notarize)） |
@@ -137,7 +137,7 @@
 
 ## 出力種別（`--emit`）と最適化の詳細
 
-### `--emit` の 18 種別と制約
+### `--emit` の 20 種別と制約
 
 - **`exe` / `wasm`**: ネイティブ実行ファイル（`--target native` または `TRIPLE`）および WebAssembly モジュール（`wasm32` / `wasm64`）。逆の組み合わせは `E2000` で拒否されます。
 - **`object` / `llvm` / `header`**: C/C++ ホスト等とリンクするオブジェクトファイル（`.o` / `.obj`）、LLVM IR テキスト（`.ll`）、および `export def` の C プロトタイプ宣言ヘッダー（`.h`）です。`--emit llvm` の IR は、先頭にビルド対象の `target datalayout` を持ち、`target triple` を持ちません。この IR を Clang に渡すときは、ビルドと同じターゲットを Clang の `--target` で指定します。
@@ -146,7 +146,9 @@
 - **`bitcode`**: ホスト側の C/C++ コードと同一バージョンの Clang で `-flto=thin` リンクし、小さな公開関数を呼び出し元へインライン化するための ThinLTO ビットコード（`.bc`）を出力します（Windows と `wasm64` を除くネイティブおよび `wasm32` に対応）。
 - **`wgsl` / `wgsl-relaxed` / `spirv` / `spirv-relaxed`**: 単一の `export` カーネル関数から WebGPU 用 WGSL シェーダーまたは Vulkan 用 SPIR-V バイナリを生成します（実験的機能。`-O`・`--target`・`--cpu`・`-g` 等とは併用不可）。
 - **`app`**: macOS アプリケーションバンドル `Name.app` を生成します。macOS ホストかつ Apple ターゲット専用（他環境では `E2000`）であり、ルートの `Tsuzuri.toml` に `[macos] bundle_id` が必須です。内部の実行バイナリは同一オプションの `exe` と同一であり、内側から順に署名（既定は ad-hoc、`[macos]` の `sign_identity`・`entitlements`・`hardened_runtime`・`timestamp` で Developer ID など）を行い、`-g` 併用時は隣に `Name.app.dSYM` を出力します（[macOS アプリケーションバンドル](./macos-app-bundle.md) 参照）。
-- **`tzlib`**: `Tsuzuri.toml` を持つパッケージ（`Main.tz` は不要）を `test` と同じ読み込みで検査し、マニフェストと `.tz`・`.tt`・`.tc` のソースだけを収めた単一ファイルのパッケージ `<name>.tzlib` を出力します（依存パッケージの中身は入りません）。`-o` は拡張子 `.tzlib` が必須（ほかは `E2000` `output_extension_invalid`）で、省略時はパッケージのディレクトリに書きます。改行を LF にそろえて格納するので、どのホストでも同じバイト列になります。どのターゲットのビルドも読むソースなので、`--target`・`-O0`〜`-O3`・`-Os`・`-Oz`・`--cpu`・`--backend`・`--lto`・`-g`・`--debug-output`・`--debug-map`・`--strip`・`--trap-info`・`--trap-mode`・`--overflow-report`・`--allocator`・`--freestanding`・`--subsystem`・`--cet-compat`・`--cf-guard`・`--wasm-*`・`--stack-size`・`--tzroutine-stack-size`・`--emit-relocs`・`--profile-*`・`--bolt-use`・リンク入力とは併用できません（`E2000`）。`--deny-warnings`・`--warn`・`--json`・`--no-cache`・`--no-server`・`--kg`・`--no-kg`・`--kg-dir` は使えます。`[native]` を持つパッケージ、ディレクトリを指す path 依存と git 依存を持つパッケージは書き出せません（[単一ファイルのパッケージ（`.tzlib`）](../modules/packages.md#単一ファイルのパッケージtzlib) 参照）。
+- **`tzlib`**: `Tsuzuri.toml` を持つパッケージ（`Main.tz` は不要）を `test` と同じ読み込みで検査し、マニフェストと `.tz`・`.tt`・`.tc` のソース（および format 2 の決定論的な事前解析 AST・到達要約セクション）を収めた単一ファイルのパッケージ `<name>.tzlib` を出力します（依存パッケージの中身は入りません）。`-o` は拡張子 `.tzlib` が必須（ほかは `E2000` `output_extension_invalid`）で、省略時はパッケージのディレクトリに書きます。改行を LF にそろえて格納するので、どのホストでも同じバイト列になります。どのターゲットのビルドも読むソースなので、`--target`・`-O0`〜`-O3`・`-Os`・`-Oz`・`--cpu`・`--backend`・`--lto`・`-g`・`--debug-output`・`--debug-map`・`--strip`・`--trap-info`・`--trap-mode`・`--overflow-report`・`--allocator`・`--freestanding`・`--subsystem`・`--cet-compat`・`--cf-guard`・`--wasm-*`・`--stack-size`・`--tzroutine-stack-size`・`--emit-relocs`・`--profile-*`・`--bolt-use`・リンク入力とは併用できません（`E2000`）。`--deny-warnings`・`--warn`・`--json`・`--no-cache`・`--no-server`・`--kg`・`--no-kg`・`--kg-dir` は使えます。`[native]` を持つパッケージ、ディレクトリを指す path 依存と git 依存を持つパッケージは書き出せません（[単一ファイルのパッケージ（`.tzlib`）](../modules/packages.md#単一ファイルのパッケージtzlib) 参照）。
+- **`tzmod`**: パッケージディレクトリまたは `.tzlib`（`Main.tz` は不要）の全単相関数を指定した `--target`・`-O0`〜`-O3`・`-Os`・`-Oz`・`--cpu`・`--backend llvm|fast`・`--lto full|thin` で事前コンパイルし、ターゲット別の CGU サイドカー `<name>.tzmod` を出力します。`-o` 指定時は `.tzmod` 拡張子が必須（`E2000`）で、省略時はパッケージディレクトリ（または `.tzlib` と同ディレクトリ）に `<name>.tzmod` を出力します。実行ファイル専用の `-g`・`--debug-info`・`--debug-map`・`--strip`・`--profile-*`・`--bolt-use`・`--subsystem`・`--trap-*`・`--freestanding`・`--allocator`・`--stack-size`・`--tzroutine-stack-size`・リンク入力群とは併用できません（`E2000`）。`[native]`・ディレクトリ `path` 依存・`git` 依存を持つパッケージは書き出せません（[事前コンパイル済みモジュールサイドカー（`.tzmod`）](../modules/packages.md#事前コンパイル済みモジュールサイドカーtzmod) 参照）。
+- **`tzapi`**: `Tsuzuri.toml` を持つパッケージディレクトリ（`Main.tz` は不要）を検査し、`private` 宣言・`test`・`bench`・非 `@inlinable` 単相公開関数本体・`@opaque` 型のフィールド／バリアントを除去したクローズド配布インターフェースコンテナ `<name>.tzapi` を出力します（公開ジェネリック関数・公開 `const def`・`.tc` ビルダー操作に `@inlinable` が欠落している場合は `E1011`）。`-o` 指定時は `.tzapi` 拡張子が必須（`E2000`）で、`--target`（および診断・キャッシュ・知識グラフ系オプション）のみ併用できます。最適化レベルやコード生成オプションとの併用は `E2000` です（[クローズド配布パッケージ（`.tzapi`）](../modules/packages.md#クローズド配布パッケージtzapi) 参照）。
 
 ### 最適化レベルとサイズ削減
 

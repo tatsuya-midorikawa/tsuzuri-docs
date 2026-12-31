@@ -1,6 +1,6 @@
 # コントラクトと属性
 
-Tsuzuri は、関数の事前条件・事後条件をコードとして明記する**動的コントラクト（`@requires`・`@ensures`）**および**静的リファインメントコントラクト（`@refines`・`@returns`）**と、定数化・ゼロコストノミナル型・オーバーフロー検査・インライン展開／コールド経路制御・CPU 命令セット振り分け・ターゲットごとの宣言の選択・静的エフェクト検証・ビットパック／列指向コンテナ生成・FFI メモリ配置などをコンパイラに指示する **23 種類の組み込み属性**を提供します。コントラクトとエフェクト属性は、コンパイル時の内蔵ソルバー検証、実行時チェック、プロパティベーステスト、および外部 SMT ソルバーによる形式証明まで一貫した仕組みで統合されています。
+Tsuzuri は、関数の事前条件・事後条件をコードとして明記する**動的コントラクト（`@requires`・`@ensures`）**および**静的リファインメントコントラクト（`@refines`・`@returns`）**と、定数化・ゼロコストノミナル型・オーバーフロー検査・インライン展開／コールド経路制御・CPU 命令セット振り分け・ターゲットごとの宣言の選択・静的エフェクト検証・消費義務制御・ビットパック／列指向コンテナ生成・クローズド配布境界制御・FFI メモリ配置などをコンパイラに指示する **28 種類の組み込み属性**を提供します。コントラクトとエフェクト属性は、コンパイル時の内蔵ソルバー検証、実行時チェック、プロパティベーステスト、および外部 SMT ソルバーによる形式証明まで一貫した仕組みで統合されています。
 
 ## 要点
 
@@ -8,7 +8,7 @@ Tsuzuri は、関数の事前条件・事後条件をコードとして明記す
 - 実行時オーバーヘッドなしで入口・出口条件をコンパイル時に証明したい場合は、静的リファインメントコントラクト **`@refines 条件`** と **`@returns \r -> 条件`** を使用します（未証明時は `E1003`、`@no_trap` とトラップ除去に直結）。
 - 動的コントラクトは `--contracts` オプションの 4 モード（`off`・`check`・`test`・`prove`）で切り替えられ、`tsuzuri prove` による SMT 証明や `tsuzuri test --contracts test` による反例縮小付き自動テストにそのまま利用できます。
 - 動的コントラクトは最適化の安全前提（未定義動作の仮定）としては一切使われず、`off` モードの生成コードはコントラクトを書かない場合とバイト単位で一致します。
-- 宣言や式に付与できる属性は `@checked`、`@literal`、`@inline`、`@cold`、`@cpu`、`@cfg`、`@no_alloc`、`@no_copy`、`@no_trap`、`@terminates`、`@trusted`、`@count`、`@c_layout`、`@packed`、`@bits`、`@soa`、`@newtype`、`@link`、`@weak`、`@returns_retained`、`@returns_not_retained`、`@json`、`@alias` の 23 個に厳密に限定されており、未知の属性やユーザー定義属性は `E0002` になります。
+- 宣言や式に付与できる属性は `@checked`、`@literal`、`@inline`、`@cold`、`@cpu`、`@cfg`、`@no_alloc`、`@no_copy`、`@no_trap`、`@terminates`、`@trusted`、`@link`、`@weak`、`@last_error`、`@returns_retained`、`@returns_not_retained`、`@count`、`@c_layout`、`@packed`、`@bits`、`@soa`、`@newtype`、`@must_consume`、`@consumes`、`@inlinable`、`@opaque`、`@json`、`@alias` の 28 個に厳密に限定されており、未知の属性やユーザー定義属性は `E0002` になります。
 - `@cfg(os = "windows")` のようなターゲットの条件をトップレベルの宣言に付けると、その宣言は条件が成り立つターゲットのプログラムにだけ入ります。すべての分岐は常に構文解析され、未知の条件は条件が成り立たない宣言でも `E0002` になります。
 - 非推奨 API の告知には属性ではなくドキュメントコメントの `/// @deprecated` タグ（`W1005`）を用います。また型変数制約行 `@'a : Eq` は属性とは別の構文です。
 
@@ -60,9 +60,9 @@ clamp 0 8 20
 
 ## 属性リファレンス一覧
 
-Tsuzuri で使用可能な全 23 属性と、同じく `@` で始まる関連記法の一覧です。
+Tsuzuri で使用可能な全 28 属性と、同じく `@` で始まる関連記法の一覧です。
 
-### 組み込み属性（全 23 種）
+### 組み込み属性（全 28 種）
 
 | 属性 | 配置位置 | 役割と効果 | 主な関連診断 |
 | --- | --- | --- | --- |
@@ -79,6 +79,7 @@ Tsuzuri で使用可能な全 23 属性と、同じく `@` で始まる関連記
 | `@trusted` | `extern` 関数・`extern type`・`extern class`・`extern category` の前 | 外部宣言のコントラクトを人間が確認した印、および効果性質（`pure` 等、`extern` 関数のみ）の付与 | `E1037`, `W1010` |
 | `@link("name")` / `@link(framework = "name")` | 明示リンク名を持つ `extern` 関数・C データシンボル・`export` でない `extern class` の前 | 到達したネイティブリンク時に `-l<name>` または macOS の `-framework <name>` を自動付与 | `E0002`, `E1008`, `E2000` |
 | `@weak` | 明示リンク名を持つ `extern` 関数・C データシンボル、`extern class` の前（Apple ターゲット） | シンボルを Mach-O の weak import とし、実行環境での存在を実行時に検査 | `E0002`, `E1008`, `E1037` |
+| `@last_error` | `extern` 関数の前 | 呼び出し直後のスレッド固有 OS エラーコード（`errno` / `GetLastError`）を取得し `Result` で返却 | `E0002`, `E1008` |
 | `@returns_retained` / `@returns_not_retained` | `extern` 関数・`extern class` / `category` メンバーの前 | Objective-C オブジェクト戻り値の所有権規約を `+1`（所有受領）または `+0`（受領直後に retain）として指定 | `E0002`, `E1008` |
 | `@count(pos, ty)` | `extern` 関数の前 | バッファ引数に付随して C 側へ渡す長さ引数の整数型（または `none`）を指定 | `E0002`, `E1008` |
 | `@c_layout` | `record` 宣言の前 | フィールドを宣言順・C 標準アライメント（または `pack = N`）で配置 | `E0002`, `E1008` |
@@ -86,6 +87,10 @@ Tsuzuri で使用可能な全 23 属性と、同じく `@` で始まる関連記
 | `@bits(W)` | `@packed(U)` レコードのフィールド型注釈の後ろ | フィールドの論理ビット幅 `W` を明示指定 | `E0002`, `E1010` |
 | `@soa` | `record` 宣言の前 | オペークな列指向（SoA）コンテナ `<Name>Soa` と操作関数群を自動生成（[レコード](../types/records.md#列指向structure-of-arraysコンテナsoa)） | `E0002`, `E1016`, `E1022` |
 | `@newtype` | `type` 宣言の前 | 基底型と同一のゼロコスト物理レイアウトを持つノミナルなオペーク型・リファインメント型を定義し、関連関数 `make`・`try_make`・`get`・`get_ref` を自動生成（[リファインメント型と `@newtype`](../types/refinement-types.md#ノミナルリファインメント型-newtype)） | `E0002`, `E1008`, `E1016`, `E1022`, `E1025` |
+| `@must_consume` | `record`・`union`・非 `copy` の `extern type` の前 | すべての到達可能経路で値を明示的に消費させる義務を付与（[所有権とムーブ](../ownership/ownership-and-move.md#明示的な消費の強制must_consume--consumes)） | `E0002`, `E1005`, `E1012`, `E1016` |
+| `@consumes` / `@consumes(pos, ...)` | `extern def` の前 | 指定した位置の所有ハンドル引数を C 関数が消費することを宣言 | `E0002`, `E1008` |
+| `@inlinable` | トップレベルの公開 `def`（`pure`・`io`・`const`・`.tc` ビルダー操作を含む）の前 | `.tzapi` コンテナへ関数本体を保持することを許可（公開ジェネリック関数・`const def`・`.tc` ビルダー操作では `.tzapi` 出力時に必須） | `E0002`, `E1004`, `E1011` |
+| `@opaque` | 公開の単相 `record`・`union` の前 | フィールドおよびバリアントをパッケージ外から秘匿し、`.tzapi` では匿名化 ABI レイアウトのみを公開 | `E0002`, `E1004` |
 | `@json "name"` | `record` フィールド・`union` ケースの前 | `deriving (Encode, Decode)` が入出力する JSON キー名・タグ名を変更 | `E0002`, `E1025` |
 | `@alias name` | `.tc` ファイルのトップレベル独立行 | コンピュテーション式ビルダーに小文字始まりの別名（`name { ... }`）を追加 | `E0002`, `E1018` |
 
@@ -382,6 +387,45 @@ $"{String.from_utf8 (ref u_json)} {String.from_utf8 (ref s_json)}"
 ### @alias（コンピュテーション式ビルダーの小文字別名）
 
 コンピュテーション式ビルダーを定義する `.tc` ファイルのトップレベルに `@alias 小文字名` を記述すると、モジュール名 `Builder { ... }` に加えて `小文字名 { ... }` でも同じビルダーを呼び出せます（`.tz` や `.tt` に置くと `E1018`）。実例と名前解決規則は[コンピュテーション式](./computation-expressions.md)を参照してください。
+
+---
+
+## パッケージ配布とカプセル化属性（`@inlinable`・`@opaque`）
+
+クローズド配布パッケージ（[`.tzapi`](../modules/packages.md#クローズド配布パッケージtzapi)）で、利用側へ本体を公開してよい関数と、パッケージ境界の外へ内部表現を秘匿する型を明示するために `@inlinable` と `@opaque` を使用します。
+
+### `@inlinable`（公開関数本体のパッケージ外保持許可）
+
+トップレベルの公開 `def`（`pure def`・`io def`・`const def`・`.tc` ビルダー操作を含む）の直前に引数なしの `@inlinable` を付与すると、`.tzapi` 出力時にその関数の本体ソースが保持されます。
+
+- **`.tzapi` 出力時の必須対象（`E1011`）**: 公開ジェネリック関数、公開 `const def`、および `.tc` ビルダー操作は呼び出し側での単相化・定数評価・展開に本体が必要なため、`tsuzuri build --emit tzapi` を実行するパッケージでは `@inlinable` の付与が必須です（未付与は `E1011` `tzapi_requires_inlinable`）。
+- **配置と併用制約（`E0002`）**: 引数付き指定、トップレベル `def` 以外への付与、重複指定、および `@inline(never)` との併用は `E0002`（`invalid_inlinable_attribute`）になります。
+- **非公開参照の禁止（`E1004`）**: `private def` への付与、ならびに `@inlinable` 宣言のシグネチャ・コントラクト・本体から同一パッケージ内の `private` 宣言（本体内の `private type` エイリアスを含む）や自パッケージの `@opaque` 型の構築・フィールド参照・更新・パターン分解を参照した場合は `E1004`（`inlinable_references_private`）で拒否されます。
+
+### `@opaque`（公開型のパッケージ境界秘匿）
+
+型パラメータもリージョンパラメータも持たない公開の `record` または `union` の直前に引数なしの `@opaque` を付与すると、フィールド構成やバリアント構成が宣言元パッケージ内にとどまり、別パッケージから直接参照できなくなります。
+
+- **適用条件（`E0002`）**: `private` 型、ジェネリック型、リージョン付き型、`@c_layout`・`@packed`・`@soa`・`@newtype` との併用、および借用参照（`ref T`・`ref mut T`・借用 `dyn`）を直接または推移的に保持する型には付与できません（`E0002` `invalid_opaque_attribute`）。
+- **アクセス境界（`E1004`）**: 宣言元パッケージ内の通常関数では構築・フィールド参照・更新・パターン分解を行えますが、別パッケージからこれらの操作を行うと `E1004`（`opaque_type_internals_private`）になります。
+- **API 互換性**: `tsuzuri api-diff` では、既存公開型への `@opaque` 追加や公開関数からの `@inlinable` 削除が `breaking`、逆向きの変更は `non-breaking` と判定されます（[安定性と互換性ポリシー](../compiler/stability.md#変更の判定基準サマリー)）。
+
+```tsuzuri run=50
+@opaque
+record Meter { raw: i64 }
+
+def make_meter :: i64 -> Meter = \v -> Meter { raw: v }
+
+def meter_value :: ref Meter -> i64 = \m -> m.raw
+
+@inlinable
+def add_meters :: ref Meter -> ref Meter -> i64 = \a b ->
+    meter_value a + meter_value b
+
+let a = make_meter 18
+let b = make_meter 32
+add_meters (ref a) (ref b)
+```
 
 ## 関連項目
 

@@ -188,7 +188,7 @@ let quote = Quote { unit_price: 21, count: 2 }
 Quote.amount quote
 ```
 
-宣言は既定でモジュール外へ公開され、モジュール内部に隠蔽する場合は `private` を付与します。C ABI や WebAssembly ホストへシンボルを公開する関数には、ルートパッケージで `export def` を指定します。プロジェクト全体のメタデータ、依存関係（ローカル `path`、コミット固定 `git`、独自インデックス `registry`、単一ファイルのパッケージ `.tzlib`）、権限設定は `Tsuzuri.toml` で管理します。詳細は[名前空間とモジュール](../modules/namespaces-and-modules.md)および[パッケージ管理](../modules/packages.md)を参照してください。
+宣言は既定でモジュール外へ公開され、モジュール内部に隠蔽する場合は `private` を付与します。C ABI や WebAssembly ホストへシンボルを公開する関数には、ルートパッケージで `export def` を指定します。プロジェクト全体のメタデータ、依存関係（ローカル `path`、コミット固定 `git`、独自インデックス `registry`、単一ファイルのソースアーカイブ `.tzlib`、ターゲット別事前コンパイル済みサイドカー `.tzmod`、`@inlinable`・`@opaque` により内部実装を秘匿するクローズド配布パッケージ `.tzapi`）、権限設定は `Tsuzuri.toml` で管理します。詳細は[名前空間とモジュール](../modules/namespaces-and-modules.md)および[パッケージ管理](../modules/packages.md)を参照してください。
 
 ## コンパイルパイプラインと開発ツール
 
