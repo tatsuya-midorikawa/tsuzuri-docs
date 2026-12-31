@@ -110,7 +110,7 @@ Windows では `Get-FileHash -Algorithm SHA256` で `.sha256` と照合したの
 `tsuzuri toolchain info` は、コンパイラのバージョン、配布物ルート（ソースビルドでは `distribution: none`）、および各ツールが環境変数（`env`）・同梱バイナリ（`bundled`）・`PATH`（`path`）のどれで解決されたかを標準出力に表示し、終了コード `0` で終了します。
 
 ```text
-tsuzuri 2027.1.1+stable.1
+tsuzuri 2027.1.1+stable.2
 distribution: none
 TSUZURI_CLANG: path /opt/homebrew/opt/llvm/bin/clang (Homebrew clang version 21.1.8)
 TSUZURI_WASM_LD: path /opt/homebrew/opt/lld/bin/wasm-ld (LLD 21.1.8)
