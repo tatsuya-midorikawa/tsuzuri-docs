@@ -2,7 +2,7 @@
 
 本リポジトリ（`tsuzuri-docs`）は、静的型付け・所有権モデル・関数型構文・LLVM バックエンドを備えたプログラミング言語 **Tsuzuri** の公式日本語リファレンスマニュアルです。
 
-- **対象コンパイラバージョン**: Tsuzuri 2026.12.30+stable.2（単一言語仕様・ビルド日バージョン `YYYY.MM.DD+stable.N` 管理）
+- **対象コンパイラバージョン**: Tsuzuri 2027.1.1+stable.1（単一言語仕様・ビルド日バージョン `YYYY.MM.DD+stable.N` 管理）
 - **対応プラットフォーム**: Windows x64 / Arm64、Linux x64 / Arm64、macOS Arm64（Apple Silicon のみ）の 5 環境、および WebAssembly（`wasm32` / `wasm64`）
 - **総合目次**: **[docs/index.md](./docs/index.md)**（全 9 部・全章のナビゲーションと学習ガイド）
 - **コンパイラ本体リポジトリ**: <https://github.com/tatsuya-midorikawa/tsuzuri-lang>
