@@ -154,7 +154,7 @@ n + b
 | --- | --- |
 | 配列 | `acc = Array.append (ref acc) (ref items)`。`Array.fold`・`Array.foldr` のコールバックが状態へ追記する形（`Array.fold (\acc x -> Array.append (ref acc) (ref [x])) seed xs`）も対象です |
 | 文字列（`string`） | `out = out + piece` と、先頭の埋め込み式がその変数自身である補間 `out = $"{out}..."`。`fold` のコールバックが状態へ追記する形も対象です。macOS で 1 MiB を超える文字列を 1 行ずつ連結するループも線形時間になります |
-| リスト | 空のリストから始めて `List.cons` で先頭へ追加するだけの変数を、その後に 1 回だけ `List.rev` へ渡す形 |
+| リスト | 空のリストから始めて `List.cons` で先頭へ追加するだけの変数を、その後に 1 回だけ `List.rev` へ渡す形（要素が関数値のリストは、`Drop` を実装した値や `Arc` などを使うプログラムでは、捕捉した値の解放順を保つために対象外） |
 
 ```tsuzuri run=%5B0%2C%201%2C%204%2C%209%2C%2016%2C%2025%5D%200%2C1%2C4%2C9%2C16%2C25%2C%20%5B%7C0%2C%202%2C%208%2C%2018%2C%2032%2C%2050%7C%5D
 def squares :: i64 -> [i64] = \n ->
