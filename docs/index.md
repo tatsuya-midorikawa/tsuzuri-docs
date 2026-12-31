@@ -49,7 +49,7 @@
 - [関数定義とカリー化](./expressions/functions.md) — `def` シグネチャ、カリー化と部分適用、純粋関数 `pure def`、直接実行 I/O 関数 `io def`、再帰 `rec` / `and` と末尾呼び出し
 - [ラムダ式とクロージャ](./expressions/lambdas.md) — `\x y -> ...` の構文、外側スコープの環境捕捉規則、クロージャの表現と最適化
 - [関数型の書き方の性能指針](./expressions/functional-performance.md) — 実行時間が要素数の 2 乗に比例する追記・コピー・添字アクセスと `--warn perf`（`W1016`）、コールバックの渡し方、速度を測るビルド条件
-- [コントラクトと属性](./expressions/contracts-and-attributes.md) — 動的コントラクト `@requires`・`@ensures`、静的リファインメントコントラクト `@refines`・`@returns`、エフェクト属性 `@no_alloc` 等、`@newtype`・`@checked`・`@cpu`・`@cfg`・`@trusted`
+- [コントラクトと属性](./expressions/contracts-and-attributes.md) — 動的コントラクト `@requires`・`@ensures`、静的リファインメントコントラクト `@refines`・`@returns`、エフェクト属性 `@no_alloc` 等、`@newtype`・`@checked`・`@cpu`・`@cfg`・`@trusted`・`@inlinable`・`@opaque`
 - [条件分岐（if 式）](./expressions/conditionals.md) — `if ... then ... else ...`、`elif`、`unit` を返す `else` 省略形、型の統一、分岐予測ヒント `Bool.likely` / `Bool.unlikely`
 - [反復処理（for・while）](./expressions/loops.md) — コレクション・範囲走査 `for ... in`（`..<` / `..=`）、`for ... to/downto`、`while`、`break` / `continue`
 - [パターンマッチングと match 式](./expressions/pattern-matching.md) — 構造分解、OR / AND パターン、型テスト `:?`、`when` ガード、網羅性と到達不能検査
@@ -65,8 +65,8 @@
 - [型キャストと数値変換](./types/casts.md) — 暗黙の型変換の排除、`as` 演算子による明示的キャストの丸め・飽和・ビット変換仕様
 - [型推論と型付きホール](./types/type-inference.md) — Hindley–Milner ベースの局所型推論、リテラルの既定型決定、未完成箇所を調べる型付きホール `?`
 - [タプル型](./types/tuples.md) — `(A * B * ...)` の構築、パターン分解、比較・ハッシュの実装規則
-- [レコード型](./types/records.md) — 名前付きフィールド構造体、レコード更新構文、アライメント最適化、フィールド単位の可変更新
-- [判別共用体（union）](./types/unions.md) — 代数的データ型、ケースコンストラクタ、再帰型、タグ・ニッチ最適化によるメモリ表現
+- [レコード型](./types/records.md) — 名前付きフィールド構造体、レコード更新構文、アライメント最適化、フィールド単位の可変更新、`@c_layout`・`@packed`・`@soa`・`@opaque`
+- [判別共用体（union）](./types/unions.md) — 代数的データ型、ケースコンストラクタ、再帰型、タグ・ニッチ最適化によるメモリ表現、`@opaque` によるバリアント秘匿
 - [匿名共用体](./types/anonymous-unions.md) — 事前宣言不要の `(A | B)` 型、自動注入と拡大、型テストパターン `:? T as x` と JSON 変換
 - [リファインメント型と `@newtype`](./types/refinement-types.md) — ゼロコスト透過リファインメント型 `{ v: T | P }`、ノミナル `@newtype`、静的リファインメントコントラクト `@refines`・`@returns`、整数区間ニッチ最適化
 - [ジェネリックと高階型](./types/generics.md) — 型パラメータ `'a`、定数長配列パラメータ `const N: i64`、ランク 1 高階型（HKT）、静的単相化
@@ -83,8 +83,8 @@
 ## 第6部: モジュール・パッケージ・ドキュメント
 
 - [名前空間とモジュール](./modules/namespaces-and-modules.md) — 1 ファイル 1 モジュール原則、拡張子（`.tz` / `.tt` / `.tc`）の役割、`namespace` 階層解決
-- [インポートとアクセス制御](./modules/imports-and-visibility.md) — `using` による名前空間の展開、直接依存だけを名指しできるパッケージの境界、`private` 可視性と `export` ホスト公開境界
-- [パッケージ管理](./modules/packages.md) — `Tsuzuri.toml` マニフェスト、`path` / `git` / `registry` / `.tzlib` の URL 依存と `Tsuzuri.lock`、単一ファイルのパッケージ `.tzlib`、版の統合と共存、ターゲット別のソース `[sources]`、権限 `[capabilities]`
+- [インポートとアクセス制御](./modules/imports-and-visibility.md) — `using` による名前空間の展開、直接依存だけを名指しできるパッケージの境界、`private` 可視性、`@opaque` / `@inlinable` と `export` ホスト公開境界
+- [パッケージ管理](./modules/packages.md) — `Tsuzuri.toml` マニフェスト、`path` / `git`（SHA-1・SHA-256）/ `registry` / `.tzlib`・`.tzapi` の URL 依存と `Tsuzuri.lock`、`.tzlib`・事前コンパイル済み `.tzmod`・クローズド配布 `.tzapi`、版の統合と共存、ターゲット別のソース `[sources]`、権限 `[capabilities]`
 - [ドキュメントコメント](./modules/doc-comments.md) — `///` 記法、構造化タグ（`@deprecated`・`@complexity`・`@since`・`@see`）、`tsuzuri test --doc` による実行可能なコード例検証
 
 ## 第7部: 並行処理と遅延評価

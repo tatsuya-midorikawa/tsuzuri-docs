@@ -257,6 +257,28 @@ let labels = ItemSoa.label (ref items)
 $"{total}:{labels[0]}-{labels[1]}"
 ```
 
+## パッケージ境界でのフィールド秘匿（`@opaque`）
+
+公開 `record` のフィールド構成を別パッケージから隠蔽し、公開関数経由でのみ構築・操作させたい場合は、宣言の直前に **`@opaque`** 属性を付与します。
+
+- **適用条件（`E0002`）**: 型パラメータ・リージョンパラメータを持たず、`@c_layout`・`@packed`・`@soa` を併用せず、直接または推移的に借用参照（`ref T`・`ref mut T`・借用 `dyn`）を保持しない公開 `record` にのみ指定できます。
+- **アクセス境界（`E1004`）**: 宣言元パッケージ内の通常関数からはリテラル構築・フィールド参照・可変更新・パターン分解を行えますが、別パッケージからのこれらの操作および自パッケージ内 `@inlinable` 関数からの内部参照は `E1004`（`opaque_type_internals_private` / `inlinable_references_private`）で拒否されます。
+- **`.tzapi` における匿名化値レイアウト**: クローズド配布パッケージ（[`.tzapi`](../modules/packages.md#クローズド配布パッケージtzapi)）へ書き出すとフィールド名と `private` 型名が除去され、サイズ・アライメント・`Copy`/`Send`/`Sync`/`@must_consume`/`Drop` 属性のみを保つ匿名化 ABI レイアウトが記録されるため、利用側でもスタック配置およびレジスタ値渡しが維持されます（ヒープ所有または `Drop` 実装を持つ型の解放・複製は提供側 `.tzmod` のラッパ関数経由で実行されます）。
+
+```tsuzuri run=150
+@opaque
+record Budget { limit: i64, spent: i64 }
+
+def create_budget :: i64 -> Budget = \limit ->
+    Budget { limit: limit, spent: 0 }
+
+def remaining :: ref Budget -> i64 = \b ->
+    b.limit - b.spent
+
+let b = create_budget 150
+remaining (ref b)
+```
+
 ## モジュールと同名のレコード・名前空間修飾規則
 
 Tsuzuri は「1 ファイル = 1 モジュール」の構成を採っており、モジュールと同名のレコードを宣言した場合は特別な短縮解決規則が働きます。

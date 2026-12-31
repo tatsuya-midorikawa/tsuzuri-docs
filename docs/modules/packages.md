@@ -1,13 +1,15 @@
 # パッケージと Tsuzuri.toml
 
-Tsuzuri における**パッケージ**は、複数のモジュール・外部依存関係・ビルド設定・使用権限（capabilities）を束ねる管理単位です。プロジェクトルートにマニフェストファイル `Tsuzuri.toml` を配置して宣言し、ロックファイル `Tsuzuri.lock` によって完全オフラインかつビット単位で再現可能な依存解決と改ざん検知を実現します。パッケージは、ディレクトリのまま配布することも、1 つのファイル `.tzlib` にまとめて配布することもできます。
+Tsuzuri における**パッケージ**は、複数のモジュール・外部依存関係・ビルド設定・使用権限（capabilities）を束ねる管理単位です。プロジェクトルートにマニフェストファイル `Tsuzuri.toml` を配置して宣言し、ロックファイル `Tsuzuri.lock` によって完全オフラインかつビット単位で再現可能な依存解決と改ざん検知を実現します。パッケージは、ディレクトリのまま配布する方法に加えて、単一ファイルのソースアーカイブ `.tzlib`、ターゲット別の事前コンパイル済みコード生成単位（CGU）サイドカー `.tzmod`、および非公開実装と型内部表現を秘匿するクローズド配布パッケージ `.tzapi` として配布できます。
 
 ## 要点
 
 - すべてのパッケージ、単一ファイル、`tsuzuri script`、`tsuzuri repl` は同一の単一言語仕様で解析される（`Tsuzuri.toml` の `[package]` が受理するキーは `name`・`version`・`namespace` の 3 つのみ）。
-- `[dependencies]` は **ローカル相対パス（`path`。パッケージのディレクトリまたは `.tzlib` ファイル）**、**コミット固定の Git リポジトリ（`git` + `rev`）**、**独自ホスト可能なカスタムレジストリ（`version` + `[registry]`）**、**URL と内容のハッシュで固定した `.tzlib`（`tzlib` + `sha256`）** の 4 形態に対応する。
-- ネットワークと `git`・`curl` を使うのは `tsuzuri fetch` と `tsuzuri publish` のみであり（`.tzlib` をダウンロードするのは `fetch` だけ）、`check`・`build`・`run`・`test`・`bench`・`doc`・`lsp` はすべて `Tsuzuri.lock` とローカルストアの SHA-256 照合だけでオフライン動作する。
-- `tsuzuri build --emit tzlib` は、パッケージ自身の `Tsuzuri.toml` とソースだけを 1 つのファイル `.tzlib` に書き出す。ソースをそのまま収めるので、ディレクトリを依存にした場合と同じ言語機能・同じ LLVM IR で使える。
+- `[dependencies]` は **ローカル相対パス（`path`。パッケージのディレクトリ、`.tzlib`、または `.tzapi`。`.tzlib` / `.tzapi` には任意の `tzmod` を併記可能）**、**コミット固定の Git リポジトリ（`git` + 40 桁 SHA-1 または 64 桁 SHA-256 の `rev`）**、**独自ホスト可能なカスタムレジストリ（`version` + `[registry]`）**、**URL と内容ハッシュで固定した `.tzlib`（`tzlib` + `sha256`）**、**URL と内容ハッシュで固定した `.tzapi`（`tzapi` + `sha256`、任意で `tzmod` + `tzmod_sha256`）** の 5 形態に対応する。
+- ネットワークと `git`・`curl` を使うのは `tsuzuri fetch` と `tsuzuri publish` のみであり（`.tzlib`・`.tzapi`・`.tzmod` をダウンロードするのは `fetch` だけ）、`check`・`build`・`run`・`test`・`bench`・`doc`・`lsp` はすべて `Tsuzuri.lock` とローカルストアの SHA-256 照合だけでオフライン動作する。
+- `tsuzuri build --emit tzlib` は、パッケージ自身の `Tsuzuri.toml` とソースを単一ファイル `.tzlib`（format 2、決定論的な事前解析 AST・到達要約セクション付き）に書き出す。ソースを保持しているため、ディレクトリ依存と同一の言語機能・LLVM IR で利用できる。
+- `tsuzuri build --emit tzmod` は、ターゲット・最適化レベル・LTO モード別に事前コンパイルした CGU サイドカー `.tzmod` を出力し、キャッシュが空の環境や `--no-cache` 実行時でも一致する unit を直接再利用する。
+- `tsuzuri build --emit tzapi` は、`@inlinable` と `@opaque` の指定に従って非公開実装と型内部表現を除いた公開インターフェースコンテナ `.tzapi` を出力する。`check`・`doc`・`audit`・`api-diff` は `.tzapi` 単体で完結し、`build`・`run`・`test`・`bench` では一致する `.tzmod` のリンクが必須となる。
 - 互換の範囲が同じ版の要求（`1.1.0` と `1.3.0`）は 1 つの版にまとまり、互換の範囲が違う版（`1.x` と `2.x`）は別々のパッケージとして同じビルドに共存する。
 - マニフェストを持つパッケージのコードが名前で参照できるのは、自身のモジュール、`[dependencies]` に書いた直接依存、標準ライブラリだけである。以前のコンパイラから移行するときは [以前との違い](#以前との違い) の 3 点を確かめる。
 - `[sources]` で、OS と WebAssembly ごとのソースのディレクトリと、パッケージに含めないディレクトリを指定できる。宣言の単位の切り替えには [`@cfg` 属性](../expressions/contracts-and-attributes.md#cfgターゲットごとの宣言の選択) を使う。
@@ -85,38 +87,40 @@ resources = ["assets/help"]
 
 ソースのディレクトリをターゲットごとに選ぶ `[sources]` は、[ターゲット別のソース（`[sources]`）](#ターゲット別のソースsources) で説明します。
 
-## 依存関係の 4 形態（`[dependencies]`）
+## 依存関係の 5 形態（`[dependencies]`）
 
-Tsuzuri は用途に応じて 4 種類の依存ソースをサポートしています。依存グラフ全体で循環依存は `E1011` で禁止され、最大パッケージ数 1,024・最大深さ 128・最大ソース数 4,096 まで扱えます（超過は `E1017`）。1 つのパッケージ名はグラフ全体で 1 つの取得元（パス、git の 1 つの URL と rev、`.tzlib` の 1 つの URL と `sha256`、または registry）を指し、異なる取得元の要求は `E1011` です。ただし、ルートのパッケージが `.tzlib` で名指ししたパッケージへの版の要求は、その `.tzlib` に解決されます（[ベンダリングした `.tzlib` による版の統合](#ベンダリングした-tzlib-による版の統合)）。
+Tsuzuri は用途に応じて 5 種類の依存ソースをサポートしています。依存グラフ全体で循環依存は `E1011` で禁止され、最大パッケージ数 1,024・最大深さ 128・最大ソース数 4,096 まで扱えます（超過は `E1017`）。1 つのパッケージ名はグラフ全体で 1 つの取得元（パス、git の 1 つの URL と rev、`.tzlib` の 1 つの URL と `sha256`、`.tzapi` の 1 つの URL と `sha256`、または registry）を指し、異なる取得元の要求は `E1011` です。ただし、ルートのパッケージが `.tzlib` で名指ししたパッケージへの版の要求は、その `.tzlib` に解決されます（[ベンダリングした `.tzlib` による版の統合](#ベンダリングした-tzlib-による版の統合)）。
 
 ### 1. ローカル `path` 依存
 
-モノレポ内の共有ライブラリやローカル開発中のパッケージを相対パスで参照します。`path` には、パッケージのディレクトリのほかに、パッケージを 1 つにまとめたファイル `.tzlib` も書けます（[依存としての `.tzlib`](#依存としての-tzlib)）。
+モノレポ内の共有ライブラリやローカル開発中のパッケージを相対パスで参照します。`path` には、パッケージのディレクトリのほかに、単一ファイルのソースアーカイブ `.tzlib`（[依存としての `.tzlib`](#依存としての-tzlib)）やクローズド配布パッケージ `.tzapi`（[クローズド配布パッケージ（`.tzapi`）](#クローズド配布パッケージtzapi)）も指定できます。ローカルの `.tzlib` または `.tzapi` 依存では、任意の `tzmod = "vendor/pkg.tzmod"` キーで事前コンパイル済みサイドカーを明示指定できます（非 `.tzlib` / 非 `.tzapi` 依存への指定や `.tzmod` 以外の拡張子は `E0002`）。
 
 ```toml
 [dependencies]
 geometry-core = { path = "../geometry-core" }
 c-wrapper = { path = "../c-wrapper", native = true, capabilities = ["ffi"] }
-shapes = { path = "vendor/shapes-0.2.0.tzlib", capabilities = [] }
+shapes = { path = "vendor/shapes-0.2.0.tzlib", tzmod = "vendor/shapes-0.2.0.tzmod", capabilities = [] }
+sdk-core = { path = "vendor/sdk-core-1.0.0.tzapi", tzmod = "vendor/sdk-core-1.0.0.tzmod", capabilities = [] }
 ```
 
 絶対パス（`/usr/...` や `C:\...`）は `E0002`、シンボリックリンク経由やキー名と依存先 `[package] name` の不一致は `E1011` です。依存パッケージ内のモジュールは、その依存先の既定名前空間（例: `GeometryCore::Point.make` または `using GeometryCore`）で参照します。
 
 ### 2. コミット固定 `git` 依存
 
-任意の HTTPS Git ホスティング、社内ミラー、またはローカル bare リポジトリ（`file:///`）から、40文字の小文字16進コミット SHA（`rev`）を固定して取得します。
+任意の HTTPS Git ホスティング、社内ミラー、またはローカル bare リポジトリ（`file:///`）から、40 桁（SHA-1）または 64 桁（SHA-256）の小文字 16 進コミットハッシュ（`rev`）を固定して取得します。
 
 ```toml
 [dependencies]
 crypto-hash = { git = "https://example.org/crypto-hash.git", rev = "89abcdef0123456789abcdef0123456789abcdef" }
+sha256-lib = { git = "https://example.org/sha256-lib.git", rev = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" }
 ```
 
-- キー順序は `{ git = "...", rev = "..." }`（の後ろに任意の `, capabilities = [...]`）です。変動し得るブランチ名やタグ名、短縮ハッシュ、`ssh://` や資格情報埋め込み URL（`user@`）は再現性とセキュリティのため `E0002` で拒否されます。
+- キー順序は `{ git = "...", rev = "..." }`（の後ろに任意の `, capabilities = [...]`）です。変動し得るブランチ名やタグ名、短縮ハッシュ、40 桁・64 桁以外の長さや大文字を含むハッシュ、`ssh://` や資格情報埋め込み URL（`user@`）は再現性とセキュリティのため `E0002` で拒否されます。
 - Git 依存パッケージは自身の内部にローカル `path` 依存や `[native]` セクションを持てません（`E1011` / `E2000`）。
 
 ### 3. カスタム `registry` 依存と `tsuzuri publish`
 
-Tsuzuri は単一の中央集権レジストリに依存せず、任意の Git リポジトリをパッケージインデックスとしてホストできる分散設計を採用しています。ルートパッケージの `[registry]` でインデックスリポジトリを指定し、`[dependencies]` に要求バージョン `MAJOR.MINOR.PATCH` を記述します。
+Tsuzuri は単一の中央集権レジストリに依存せず、任意の Git リポジトリをパッケージインデックスとしてホストできる分散設計を採用しています。ルートパッケージの `[registry]` でインデックスリポジトリ（任意の `rev` には 40 桁 SHA-1 または 64 桁 SHA-256 の小文字 16 進コミットハッシュ）を指定し、`[dependencies]` に要求バージョン `MAJOR.MINOR.PATCH` を記述します。
 
 ```toml
 [dependencies]
@@ -128,7 +132,7 @@ rev = "fedcba9876543210fedcba9876543210fedcba98"
 ```
 
 - **最小版選択（Minimal Version Selection: MVS）**: `version = "1.1.0"` は互換範囲（`1.0.0` 以降は同一 `MAJOR`、`0.y.z` は同一 `0.MINOR`）における最小要求版を意味します。`tsuzuri fetch` はグラフ内の全要求を走査し、互換範囲ごとに「要求された最小版のうち最も新しい版」を決定論的に選択します（ロックファイルがなくても同じインデックスからは常に同一バージョンが選ばれます）。互換範囲が違う要求（`1.x` と `2.x`、`0.1.x` と `0.2.x`）は別々のパッケージとして扱われ、範囲ごとに 1 つの版が選ばれます（[版の統合と共存](#版の統合と共存)）。
-- **インデックス構造と `tsuzuri publish`**: インデックスリポジトリの `index/<パッケージ名>.json` が各バージョンの `version`・`git`・`rev`・`sha256`・`dependencies` を保持します。`.tzlib` として公開した版は、`git`・`rev` の代わりに `tzlib`（ファイルの URL）を持ちます（1 つの項目に両方がある、またはどちらもない場合は `E2007` `registry_index_invalid`）。パッケージを公開する際は、対象コミットをプッシュしたうえで以下を実行します。
+- **インデックス構造と `tsuzuri publish`**: インデックスリポジトリの `index/<パッケージ名>.json` が各バージョンの `version`・`git`・`rev`（40 桁 SHA-1 または 64 桁 SHA-256）・`sha256`・`dependencies` を保持します。`.tzlib` として公開した版は、`git`・`rev` の代わりに `tzlib`（ファイルの URL）を持ちます（1 つの項目に両方がある、またはどちらもない場合は `E2007` `registry_index_invalid`）。パッケージを公開する際は、対象コミットをプッシュしたうえで以下を実行します。
 
 ```sh
 # 1. 前バージョンとの公開 API 互換性を事前確認（破壊的変更があれば終了コード 1）
@@ -181,9 +185,23 @@ geometry-core = { tzlib = "https://example.org/releases/geometry-core-1.2.0.tzli
 - URL で名指しした `.tzlib` のマニフェストに書ける依存は、registry の版の要求と `.tzlib` の URL 依存です。path 依存と git 依存は `E1011`（`dependency_kind_not_allowed`）、`[native]` は `E2000` で、診断はその `.tzlib` を名指しした項目に出ます。
 - 取得するのは `tsuzuri fetch` だけです。ほかのコマンドは `Tsuzuri.lock` とパッケージストアから読みます（[`tsuzuri fetch` と `Tsuzuri.lock` によるオフライン再現性](#tsuzuri-fetch-と-tsuzurilock-によるオフライン再現性)）。
 
+### 5. URL で固定した `.tzapi` 依存
+
+クローズド配布パッケージ `.tzapi` と対応する `.tzmod` をリリース置き場や社内アーティファクトサーバーから配布する場合、URL と内容ハッシュで指定します。
+
+```toml
+[dependencies]
+sdk-core = { tzapi = "https://example.org/releases/sdk-core-1.0.0.tzapi", sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", tzmod = "https://example.org/releases/sdk-core-1.0.0-aarch64-apple-darwin.tzmod", tzmod_sha256 = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210", capabilities = [] }
+```
+
+- キーは `tzapi`・`sha256`（続けて任意で `tzmod`・`tzmod_sha256` の組）の順に 1 行で記述し、前に `package`、後ろに `trusted`・`namespace`・`capabilities` を併記できます。
+- `tzapi` と `tzmod` の URL 規則は `.tzlib` の URL 依存と同じく `https://` または `file:///` で始まる 2,048 バイト以下の印字可能 ASCII（空白・`@`・`?`・`#`・`\` は不可）で、パスの最終要素がそれぞれ `.tzapi`・`.tzmod`（大文字・小文字は区別しません）で終わる必要があります。`sha256` は `.tzapi` の `api_sha256`、`tzmod_sha256` は `.tzmod` ファイル全体の SHA-256（いずれも 64 桁の小文字 16 進ハッシュ）です。構文・キー順序・URL・ハッシュ形式の誤りは `E0002`（`invalid_tzapi_dependency`）になります。
+- `tzmod` と `tzmod_sha256` を省略した項目でも `check`・`doc`・`audit`・`api-diff` は実行できますが、`build`・`run`・`test`・`bench` でリンクするには一致する `.tzmod` が必須です（[クローズド配布パッケージ（`.tzapi`）](#クローズド配布パッケージtzapi)）。
+- ダウンロードと検証は `tsuzuri fetch` のみが行い、ローカルパッケージストアの `packages/tzapi/<sha256>/package.tzapi`（および指定時は `tzmod-<tzmod_sha256>.tzmod`）に保存したうえで `Tsuzuri.lock`（`format: 3`）へ記録します。
+
 ### 依存の項目の `package` と `namespace`
 
-依存の項目には、取得元（`path`・`git`・`version`・`tzlib`）の前に `package = "<パッケージ名>"` を、取得元の後ろに `namespace = "<名前空間>"` を書けます（`capabilities` は常に最後に書きます）。
+依存の項目には、取得元（`path`・`git`・`version`・`tzlib`・`tzapi`）の前に `package = "<パッケージ名>"` を、取得元の後ろに `namespace = "<名前空間>"` を書けます（`capabilities` は常に最後に書きます）。
 
 ```toml
 [dependencies]
@@ -199,7 +217,7 @@ common-v2 = { package = "common", version = "2.0.0", namespace = "Acme::CommonV2
 
 ## `tsuzuri fetch` と `Tsuzuri.lock` によるオフライン再現性
 
-Git 依存、レジストリ依存、または `.tzlib` の URL 依存を追加・更新した際は、`tsuzuri fetch` を実行してパッケージを取得し、`Tsuzuri.lock` を生成します。
+Git 依存、レジストリ依存、または `.tzlib`・`.tzapi` の URL 依存を追加・更新した際は、`tsuzuri fetch` を実行してパッケージを取得し、`Tsuzuri.lock` を生成します。
 
 ```sh
 tsuzuri fetch .
@@ -207,17 +225,17 @@ tsuzuri fetch .
 
 ```mermaid
 flowchart LR
-    Toml["Tsuzuri.toml"] -->|tsuzuri fetch（ネットワーク・git・curl 使用）| Store["ローカルパッケージストア<br>packages/git/&lt;sha256&gt;/<br>packages/tzlib/&lt;sha256&gt;/"]
-    Toml -->|tsuzuri fetch| Lock["Tsuzuri.lock<br>（rev・version・tzlib・sha256 記録）"]
+    Toml["Tsuzuri.toml"] -->|tsuzuri fetch（ネットワーク・git・curl 使用）| Store["ローカルパッケージストア<br>packages/git/&lt;sha256&gt;/<br>packages/tzlib/&lt;sha256&gt;/<br>packages/tzapi/&lt;sha256&gt;/"]
+    Toml -->|tsuzuri fetch| Lock["Tsuzuri.lock<br>（rev・version・tzlib・tzapi・tzmod・sha256 記録）"]
     Lock -->|完全オフライン照合| Build["check / build / run / test / doc / lsp"]
     Store -->|毎回 SHA-256 検証| Build
 ```
 
 - **安全なツリー展開**: `fetch` は作業ツリーを作らず一時 bare リポジトリに対して `ls-tree` / `cat-file` のみを実行するため、Git フック・フィルタ・サブモジュール・シンボリックリンクは一切実行されません。大文字小文字のみが異なる衝突パスや不正文字を含むパスも `E2007` で拒否されます。`[sources]` の `excludes` などパッケージに含まれないパスは、ストアへ置かれず内容のハッシュにも入りません。
-- **`.tzlib` の取得**: パッケージストアに同じ `sha256` の内容がすでにあれば、何も取得しません。なければ、`file:///` の URL はそのパスの通常ファイルを読み（`%XX` はデコードします。シンボリックリンクとディレクトリは不可。Windows では `file:///C:/dist/name.tzlib` のように、デコードした後のパスがドライブで始まる URL だけを受け付けます）、`https://` の URL は curl で一時ファイルへダウンロードします。読んだファイルを [`.tzlib` の読み込み時の検証](#ファイル形式と読み込み時の検証) と同じ手順で検証し、`content_sha256` が項目の `sha256`（registry の版では index の `sha256`）と一致したときだけ `packages/tzlib/<sha256>/` に展開します。検証を通らなかったファイルはストアに残りません。
-- **curl の起動**: curl は環境変数 `TSUZURI_CURL` のプログラムです。未設定のときは、Windows では `%SystemRoot%\System32\curl.exe`（なければ `PATH` の `curl`）、ほかのホストでは `PATH` の `curl` を使います。引数は `--globoff --proto =https --fail --silent --show-error --location --max-redirs 5 --connect-timeout 30 --speed-limit 1 --speed-time 60 --max-filesize 67108864 -o - <URL>` です。URL の `[`・`]`・`{`・`}` は curl のパターンとして展開されず、`https` 以外へのリダイレクトには従いません。接続が 30 秒を超えたとき、または 60 秒間 1 B/s 未満で停滞したときは中断して `E2007`（`tzlib_download_failed`）になります（`git` にも `-c http.lowSpeedLimit=1 -c http.lowSpeedTime=60` を渡します）。標準出力から最大 64 MiB と 1 バイトまで一時ファイルへ書き込み、超えた時点で curl を終了して一時ファイルを削除し、`E1017`（`tzlib_too_large`）を返します（curl の版や `Content-Length` の有無に依存しません）。
-- **取得の失敗**: 取得できない（ファイルがない、通常ファイルでない、読む権限がない、curl が起動しない、curl が失敗した）ときは `E2007`（`tzlib_download_failed`）、`.tzlib` として読めないときは `E2007`（`tzlib_invalid`・`tzlib_checksum_mismatch`）か `E1017`（`tzlib_too_large`）、内容のハッシュが項目の `sha256` と違うときは `E2007`（`tzlib_checksum_mismatch`。registry の版では `registry_checksum_mismatch`）です。`https://` から取得したパッケージと index は、`file:///` の依存を持てません（`E2007` `file_url_after_https`）。
-- **`Tsuzuri.lock` の管理**: 展開された全ソースと `Tsuzuri.toml` から計算された SHA-256 ダイジェストが `Tsuzuri.lock` に正規形で記録されます。形式は、Git 依存だけなら `format: 1`、レジストリ依存を含む場合は `version` 付きの `format: 2`、`.tzlib` の項目が 1 件でもあるか 1 つのパッケージ名に複数の版がある場合は `format: 3` です。`.tzlib` の項目は `git`・`rev` の代わりに `tzlib`（URL）を持ち、registry の版として取得したものは `name` の次に `version` を持ちます。`format: 3` を使わないプロジェクトの lockfile は以前と 1 バイトも変わらず、コンパイラは 3 つの形式をすべて読みます。`Tsuzuri.lock` は必ず Git 等のバージョン管理に含めます。
+- **`.tzlib`・`.tzapi`・`.tzmod` の取得**: パッケージストアに同じ `sha256` の内容がすでにあれば、何も取得しません。なければ、`file:///` の URL はそのパスの通常ファイルを読み（`%XX` はデコードします。シンボリックリンクとディレクトリは不可。Windows では `file:///C:/dist/name.tzlib` のように、デコードした後のパスがドライブで始まる URL だけを受け付けます）、`https://` の URL は curl で一時ファイルへダウンロードします。`.tzlib` は [`.tzlib` の読み込み時の検証](#ファイル形式と読み込み時の検証) と同じ手順で検証し、`content_sha256` が一致したときだけ `packages/tzlib/<sha256>/` に展開します。`.tzapi` は形式と `api_sha256`（および指定時は `.tzmod` ファイル全体の SHA-256 と形式）を検証し、一致したときだけ `packages/tzapi/<sha256>/package.tzapi`（任意で `tzmod-<tzmod_sha256>.tzmod`）へ配置します。検証を通らなかったファイルはストアに残りません。
+- **curl の起動**: curl は環境変数 `TSUZURI_CURL` のプログラムです。未設定のときは、Windows では `%SystemRoot%\System32\curl.exe`（なければ `PATH` の `curl`）、ほかのホストでは `PATH` の `curl` を使います。引数は `--globoff --proto =https --fail --silent --show-error --location --max-redirs 5 --connect-timeout 30 --speed-limit 1 --speed-time 60 --max-filesize <上限バイト数> -o - <URL>` です。URL の `[`・`]`・`{`・`}` は curl のパターンとして展開されず、`https` 以外へのリダイレクトには従いません。接続が 30 秒を超えたとき、または 60 秒間 1 B/s 未満で停滞したときは中断して `E2007`（`tzlib_download_failed` / `tzapi_download_failed`）になります（`git` にも `-c http.lowSpeedLimit=1 -c http.lowSpeedTime=60` を渡します）。標準出力から上限 + 1 バイト（`.tzlib`・`.tzapi` は 64 MiB + 1 B、`.tzmod` は 128 MiB + 1 B）まで一時ファイルへ書き込み、超えた時点で curl を終了して一時ファイルを削除し、`E1017`（`tzlib_too_large`・`tzapi_too_large`・`tzmod_too_large`）を返します（curl の版や `Content-Length` の有無に依存しません）。
+- **取得の失敗**: 取得できない（ファイルがない、通常ファイルでない、読む権限がない、curl が起動しない、curl が失敗した）ときは `E2007`（`tzlib_download_failed`・`tzapi_download_failed`）、形式違反は `E2007`（`tzlib_invalid`・`tzapi_invalid`・`tzmod_invalid`）、サイズ超過は `E1017`、内容ハッシュの不一致は `E2007`（`tzlib_checksum_mismatch`・`tzapi_checksum_mismatch`・`tzmod_checksum_mismatch`、registry の版では `registry_checksum_mismatch`）です。`https://` から取得したパッケージと index は、`file:///` の依存を持てません（`E2007` `file_url_after_https`）。
+- **`Tsuzuri.lock` の管理**: 展開された全ソースと `Tsuzuri.toml` から計算された SHA-256 ダイジェスト（`.tzapi` では `api_sha256`、`.tzmod` ではファイル全体の SHA-256）が `Tsuzuri.lock` に正規形で記録されます。形式は、Git 依存だけなら `format: 1`、レジストリ依存を含む場合は `version` 付きの `format: 2`、`.tzlib` または `.tzapi` の項目が 1 件でもあるか 1 つのパッケージ名に複数の版がある場合は `format: 3` です。`.tzlib` の項目は `git`・`rev` の代わりに `tzlib`（URL）を持ち、`.tzapi` の項目は `tzapi`（URL、任意で `tzmod` と `tzmod_sha256`）を持ちます。`format: 3` を使わないプロジェクトの lockfile は以前と 1 バイトも変わらず、コンパイラは 3 つの形式をすべて読みます。`Tsuzuri.lock` は必ず Git 等のバージョン管理に含めます。
 
 ```json
 {
@@ -274,34 +292,91 @@ geometry-core = { path = "vendor/geometry-core-0.2.0.tzlib", capabilities = [] }
 
 - 入力の `.tzlib` は展開されず、`.tzlib` の隣にも何も書かれません（`check` は知識グラフを書きません）。`.tzlib` が持つ `.tzlib` の path 依存は、[依存としての `.tzlib`](#依存としての-tzlib) の規則で読み込まれ、展開されます。
 - 版の要求か URL 依存を持つ `.tzlib` を入力にしたとき、依存を読むコマンド（`check`、`doc`、`audit`、`api-diff --effective`、`publish`）は、その `.tzlib` と同じディレクトリの `Tsuzuri.lock` を使います。`--emit tzlib` の既定の出力先はパッケージのディレクトリなので、そこにはパッケージの `tsuzuri fetch` が書いた lockfile があります。単体の `.tzlib` には `tsuzuri fetch <pkg.tzlib>` で同じディレクトリに `Tsuzuri.lock` を書けます（同じディレクトリに `Tsuzuri.toml` があるとき、またはほかの `.tzlib` がありそのどれかが lockfile を要するときは `E2000` で拒否し、何も書きません）。同じディレクトリに `Tsuzuri.lock` がなければ `E2007`（`lockfile_missing`）です。
-- `build`・`run`・`test`・`bench` に `.tzlib` を渡すと `E2000`（`input_extension_invalid`）、`.tzlib` へのシンボリックリンクを渡すと `E1011`（`symlink_not_followed`）です。`.tzlib` を使ってビルドするときは、`[dependencies]` に `{ path = "..." }` で書きます。
+- `build`（`--emit tzmod` を除く）・`run`・`test`・`bench` に `.tzlib` を渡すと `E2000`（`input_extension_invalid`）、`.tzlib` へのシンボリックリンクを渡すと `E1011`（`symlink_not_followed`）です。`.tzlib` から事前コンパイル済みサイドカーを生成するときは `tsuzuri build <pkg.tzlib> --emit tzmod` を実行し、アプリケーションへ組み込むときは `[dependencies]` に `{ path = "..." }` で記述します。
 
 ### ファイル形式と読み込み時の検証
 
-`.tzlib`（format 1）の整数はすべてリトルエンディアンで、パディングはありません。
+`.tzlib`（format 1 / format 2）の整数はすべてリトルエンディアンで、パディングはありません。`tsuzuri build --emit tzlib` は format 2 を出力し、読み込み側は format 1 と format 2 の両方を受け付けます。
 
 | オフセット | バイト数 | 内容 |
 | --- | --- | --- |
 | 0 | 8 | マジック `TZLIB\0\0\x01` |
-| 8 | 4 | `format_version`（`u32`。値は 1） |
-| 12 | 32 | `content_sha256`。格納したファイルの内容のハッシュ（`Tsuzuri.lock` の `sha256` と同じ計算）の 32 バイト |
+| 8 | 4 | `format_version`（`u32`。値は 1 または 2） |
+| 12 | 32 | `content_sha256`。格納したファイルの内容のハッシュ（`Tsuzuri.lock` の `sha256` と同じ計算。format 2 の任意セクションは含めない）の 32 バイト |
 | 44 | 4 | `entry_count`（`u32`。2〜4097。`Tsuzuri.toml` 1 件とソース 1〜4096 件） |
 | 48 | 可変 | 目次。ファイルごとに `path_len`（`u32`。1〜1024）、パス（UTF-8 の `/` 区切りの相対パス）、`offset`（`u64`。本文の先頭からのバイト位置）、`length`（`u64`）。パスのバイト順で厳密に昇順 |
 | 目次の直後 | 可変 | 本文。目次の順に、間を空けずに並べた UTF-8 のテキスト |
-| 末尾の 32 バイト | 32 | `archive_sha256`。それより前の全バイトの SHA-256 |
+| 本文の直後（format 2 のみ） | 可変 | 任意セクション表。`section_count`（`u32`。0〜16）に続き、`tag`（`u32`。厳密に昇順）、`codec_version`（`u32`）、`byte_len`（`u64`）、`data`（`byte_len` バイト）を並べる |
+| 末尾の 32 バイト | 32 | `archive_sha256`。それより前の全バイト（format 2 では任意セクション表を含む）の SHA-256 |
 
-上限は、ファイル全体が 64 MiB、`Tsuzuri.toml` が 1 MiB、各ソースが 4 MiB（ソースファイルの上限と同じ）、ソースが 4,096 件、パスが 1,024 バイトかつ 16 要素、ディレクトリが 1,023 個です。超えると `E1017`（`tzlib_too_large`）です。
+format 2 の任意セクションには、ホスト環境のパスや更新時刻、コンパイラバイナリの識別情報を含めず、固定のフォーマット番号のみを `codec_version` として格納します。そのため、同じパッケージからは macOS・Linux・Windows のいずれでも 1 バイト単位で同一の `.tzlib` が生成され、`content_sha256` と `Tsuzuri.lock` は format 1 と変わりません。現在定義されているセクションは `tag = 1`（各ソースの `@cfg` フィルタ前 AST の符号化パック）と `tag = 2`（構文レベルの関数到達要約）です。読み込み時に未知の `tag` または `codec_version` が一致しないセクションが含まれていてもエラーにはならず、境界だけが検証されて読み飛ばされ、ソース層から通常どおり解析されます。
+
+上限は、ファイル全体が 64 MiB、`Tsuzuri.toml` が 1 MiB、各ソースが 4 MiB（ソースファイルの上限と同じ）、ソースが 4,096 件、パスが 1,024 バイトかつ 16 要素、ディレクトリが 1,023 個であり、これらを超過すると `E1017`（`tzlib_too_large`）になります。一方、format 2 の任意セクション表の件数超過（16 件超）や順序・境界の不正は形式違反として `E2007`（`tzlib_invalid`）になります。
 
 `.tzlib` を読むコマンドは、次の順に確かめてからファイルを使います。
 
 1. 長さ（80 バイト以上、64 MiB 以下）。
-2. マジックと `format_version`。
+2. マジックと `format_version`（1 または 2）。
 3. `archive_sha256`。
-4. 目次。項目数、パスの長さと UTF-8、昇順、`offset` が前のファイルの終わりと同じであること、本文の長さと合うこと（`offset + length` はオーバーフローを検査して足します）。
+4. 目次と任意セクション表の境界。項目数、パスの長さと UTF-8、昇順、`offset` が前のファイルの終わりと同じであること、本文の長さと合うこと（`offset + length` はオーバーフローを検査して加算します）。format 2 ではさらに、`section_count`（0〜16）、`tag` の厳密昇順、各セクションの `byte_len` が末尾チェックサムの手前で過不足なく収まることを確かめます。
 5. ファイルの規則。`Tsuzuri.toml` がちょうど 1 件あり、マニフェストとして読めて、path 依存のパスが `\` と `:` を含まないこと。ほかのファイルが `.tz`・`.tt`・`.tc` のモジュールのパスであること（各ディレクトリ名と、拡張子を除いたファイル名が識別子で、ファイル名は ASCII の大文字で始まる）。ASCII の大文字・小文字だけが違うパスやディレクトリ名がないこと。本文が UTF-8 で `\r` を含まないこと。`[sources]` が除くディレクトリのファイルを含まないこと。`[sources]` の各項目を前から部分ごとに見て、書き方と大文字・小文字だけが違う部分（`[sources] macos of Tsuzuri.toml lists 'Mac/OS', but the directory is 'mac'`）と、ディレクトリでなくファイルである部分（`[sources] macos of Tsuzuri.toml lists 'Mac.tz', but 'Mac.tz' is a file; [sources] lists directories`）がないこと（パッケージストアがパッケージを検査する規則と同じです）。上の上限を超えないこと。
 6. ファイルから計算し直した `content_sha256`。
 
 形式の誤りは `E2007`（`tzlib_invalid`）、ハッシュの不一致は `E2007`（`tzlib_checksum_mismatch`）、上限の超過は `E1017`（`tzlib_too_large`）です。診断は、そのファイルを指す依存の項目（入力として渡したときはそのファイル）を指します。
+
+## 事前コンパイル済みモジュールサイドカー（`.tzmod`）
+
+`.tzmod` は、パッケージの全単相関数をターゲット・最適化レベル・バックエンド・LTO モード別に事前コンパイルし、コード生成単位（CGU）のバイナリ列を格納したサイドカーコンテナです。`.tzlib` の隣に配置してビルド時間を短縮する用途と、後述する `.tzapi` クローズド配布パッケージの実行・リンク用バイナリとして使用する用途の双方に対応します。
+
+### 書き出し（`tsuzuri build --emit tzmod`）
+
+```sh
+tsuzuri build geometry-core --emit tzmod -o vendor/geometry-core-aarch64-apple-darwin.tzmod -O3 --lto thin
+tsuzuri build vendor/geometry-core-0.2.0.tzlib --emit tzmod --target x86_64-unknown-linux-gnu -O3
+```
+
+- **入力と制限**: パッケージディレクトリまたは `.tzlib` ファイルを入力に取れます（`Main.tz` は不要）。`[native]`・ディレクトリを指す `path` 依存・`git` 依存の拒否規則は `--emit tzlib` と同じです。
+- **出力先**: `-o` を省略すると `<パッケージ名>.tzmod` が出力されます（入力が `.tzlib` の場合は同じディレクトリへ出力されます）。`-o` を指定する場合は `.tzmod` 拡張子が必須であり、違反は `E2000`（`output_extension_invalid`）になります。出力保護を通過した後、一時ファイルへの書き込みと `rename` によって配置されます。
+- **併用可能なオプションと不可オプション**: `--target`、`-O0`〜`-O3`、`-Os`、`-Oz`、`--cpu`、`--backend llvm|fast`、`--lto full|thin`、`--deny-warnings`、`--warn`、`--json`、`--no-cache`、`--no-server` が使用できます。実行ファイル専用の `-g`・`--debug-info`・`--debug-map`・`--strip`・`--profile-generate`・`--profile-use`・`--bolt-use`・`--subsystem`・`--trap-info`・`--trap-mode`・`--freestanding`・`--allocator`・`--stack-size`・`--tzroutine-stack-size` およびリンク入力群（`--link`・`-l`・`-L`・`--framework`・`-F`・`--rpath`）は `E2000` で拒否されます。
+
+### ファイル形式とサイズ上限（format 1）
+
+`.tzmod` の整数はすべてリトルエンディアンでパディングはありません。上限サイズは 128 MiB（超過時は `E1017` `tzmod_too_large`）です。
+
+- **ヘッダとメタデータ**: 先頭からマジック `TZMOD\0\0\x01`（8 バイト）、`format_version`（`u32 = 1`）、`content_sha256`（32 バイト）、`api_sha256`（32 バイト。`.tzapi` の要件を満たすパッケージでは決定論的な `api_sha256`、それ以外は 0 埋め）、`unit_key_prefix`（32 バイト）、`target`（UTF-8 文字列）、`backend_kind`（`u8`: `0 = FastObject`、`1 = ClangObject`、`2 = ClangThinLtoBitcode`）、`opt_level`（`u8`）、`program_flags`（`u16`）、および厳密昇順の外部参照ランタイムシンボル一覧 `runtime_symbols` を持ちます。
+- **CGU 目次・本文・チェックサム**: `unit_name` 厳密昇順の目次（各項目は `name`、`package_owned`、`unit_key`、`offset`、`length`）に続き、目次順に連結されたコンパイル済みオブジェクト／ThinLTO ビットコード本文、末尾 32 バイトの `archive_sha256` を格納します。パッケージ自身のモジュール unit（`m.<module>`）と非ランタイム補助関数 unit（`weak_odr hidden` の `p.<hex16>`）は `package_owned = 1`、共有ランタイム unit（`g.*`）は `package_owned = 0` として記録されます。形式・目次順序・範囲の不正は `E2007`（`tzmod_invalid`）、ハッシュ不一致は `E2007`（`tzmod_checksum_mismatch`）です。
+
+### 利用側での検出と CGU 再利用
+
+- **明示指定と自動検出**: `Tsuzuri.toml` のローカル `.tzlib` `path` 依存で `tzmod = "vendor/pkg.tzmod"` を明示指定するか、省略時に `.tzlib` と同じディレクトリへ `<stem>-<target_cache_key>.tzmod` または `<stem>.tzmod`（いずれも非シンボリックリンクの通常ファイル）を配置すると自動的に読み込まれます。
+- **CGU シード再利用とフォールバック**: `target`・`unit_key_prefix`・`backend_kind` および各 unit の `unit_key` が現在のビルド構成と一致するとき、ロード済み `.tzmod` の対象モジュールは ThinLTO ビルドでも共有バケット `b.*` へ混合されず専用 `m.<module>` unit として保たれ、キャッシュの `units/` が空の環境や `--no-cache` 実行時でも Clang や高速バックエンドを起動せずに `.tzmod` 内のコンパイル済みバイト列が直接利用されます。`.tzlib` 依存では、`target` または `unit_key_prefix` が現在のビルドと異なる場合はエラーにせずスキップされ、`.tzlib` のソースから通常どおりコンパイルされます。一方、明示指定した `.tzmod` の不在、破損したファイル、または `content_sha256` 不一致は `E2007` になります。
+
+## クローズド配布パッケージ（`.tzapi`）
+
+ソースコード本体を公開せずにライブラリを配布する場合、公開インターフェースと型・所有権・エフェクト・権限メタデータのみを収めたコンテナ **`.tzapi`** と、対応するターゲット別事前コンパイル済みバイナリ **`.tzmod`** を組み合わせて配布します。
+
+### `@inlinable` と `@opaque` の規則
+
+クローズド配布境界を宣言するため、コンパイラは 2 つの属性を提供します（構文とコード例の詳細は [コントラクトと属性](../expressions/contracts-and-attributes.md#パッケージ配布とカプセル化属性inlinableopaque) を参照してください）。
+
+- **`@inlinable`**: 引数なしの `@inlinable` はトップレベルの公開 `def`（`pure`・`io`・`const` および `.tc` ビルダー操作を含む）に付与でき、`.tzapi` 生成時にその関数本体を保持することを許可します。公開ジェネリック関数・公開 `const def`・`.tc` ビルダー操作は呼び出し側での単相化・定数評価・展開に本体が必要なため、`--emit tzapi` 実行時に `@inlinable` が付いていないと `E1011`（`tzapi_requires_inlinable`）になります。引数付き・他宣言への付与・重複・`@inline(never)` との併用は `E0002`（`invalid_inlinable_attribute`）、`private` 宣言への付与や本体・シグネチャ・コントラクトからの `private` 宣言（本体内の `private type` エイリアスを含む）および自パッケージ `@opaque` 型内部への参照は `E1004`（`inlinable_references_private`）で拒否されます。
+- **`@opaque`**: 引数なしの `@opaque` は、型パラメータ・リージョンパラメータを持たず、`@c_layout`・`@packed`・`@soa`・`@newtype` を併用せず、直接または推移的に借用参照（`ref T`・`ref mut T`・借用 `dyn`）を保持しない公開 `record` または `union` に付与できます（違反は `E0002` `invalid_opaque_attribute`）。宣言元パッケージの非 `@inlinable` コードでは通常どおり構築・フィールド参照・更新・パターン分解を行えますが、別パッケージからのこれらの操作はすべて `E1004`（`opaque_type_internals_private`）で拒否されます。
+
+### 書き出し（`tsuzuri build --emit tzapi`）
+
+```sh
+tsuzuri build sdk-core --emit tzapi -o dist/sdk-core-1.0.0.tzapi
+tsuzuri build sdk-core --emit tzmod -o dist/sdk-core-1.0.0-aarch64-apple-darwin.tzmod -O3 --lto thin
+```
+
+- **検査とソース除去**: `Tsuzuri.toml` を持つパッケージディレクトリ（`Main.tz` は不要）を検査した後、`private` 宣言・`test`・`bench`・エントリ式・非 `@inlinable` の公開単相トップレベル関数本体（および具体単相 `instance` メソッド本体）・`@opaque` 型のフィールドおよびバリアント定義を除去し、公開スタブと `@inlinable` 宣言の本体（加えて利用側での展開・単相化に必要な型クラスの既定メソッドおよびジェネリック `instance` のメソッド本体）を `<パッケージ名>.tzapi` へ出力します。`-o` 指定時は `.tzapi` 拡張子が必須（`E2000`）です。`--target`（および `--deny-warnings`・`--warn`・`--json`・`--no-cache`・`--no-server`・`--kg*`）のみ併用でき、最適化レベルやコード生成オプションとの併用は `E2000` です。
+- **ファイル形式（format 1）**: 上限サイズは 64 MiB（超過時は `E1017` `tzapi_too_large`）です。先頭からマジック `TZAPI\0\0\x01`（8 バイト）、`format_version`（`u32 = 1`）、決定論的な `api_sha256`（32 バイト）、`target_key`（`[sources]` のターゲットキーも `@cfg` も持たない場合は `"any"`、持つ場合はターゲットキャッシュキー）、`package_build_flags`（`u16`）、公開スタブファイル群、非 `@inlinable` 単相公開関数ごとの `PrecompiledFnMeta`（実効所有権要約・エフェクトビットマスク・所要権限・未監査 `extern` フラグ・`@link` 要件・シンボル名）、`@opaque` 型ごとの `OpaqueTypeLayout`（匿名化 ABI 値レイアウト・`Copy` / `Send` / `Sync` / `@must_consume` / `Drop` 属性・非 `Copy` 型の `tz.opaque.drop.<Module>.<Type>` および `Copy` ヒープ所有型の `tz.opaque.clone.<Module>.<Type>` ラッパシンボル名）、および末尾 32 バイトの `archive_sha256` を持ちます。形式違反やハッシュ不一致は `E2007`（`tzapi_invalid`・`tzapi_checksum_mismatch`）です。
+
+### 利用側での検査・監査と `.tzmod` 必須リンク
+
+- **`.tzapi` 単体で完結するコマンド**: `tsuzuri check`・`doc`・`audit`・`api-diff` は `.tzapi` を直接入力として受け取れます（`build`・`run`・`test`・`bench` へ直接渡すと `E2000` `input_extension_invalid`）。また `.tzapi` を `[dependencies]` に持つプロジェクトでも、`check`・`doc`・`audit`・`api-diff`・`lsp`・`mcp` は `.tzmod` なしで完結し、`PrecompiledFnMeta` と `OpaqueTypeLayout` に基づいて所有権・エフェクト・`[capabilities]`（`E1036`）・未監査 `extern`（`W1010`）・公開 API 差分を検証します。
+- **ビルド・実行時の必須 `.tzmod` リンク**: `.tzapi` 依存を持つプロジェクトで `build`・`run`・`test`・`bench` を実行すると、コンパイラは自動的に LLVM バックエンド（`--backend llvm`）へ切り替え、各 `.tzapi` に対応する `.tzmod`（ローカル `path` 依存では明示 `tzmod = "..."` または同ディレクトリの `<stem>-<target_cache_key>.tzmod` / `<stem>.tzmod`、URL 依存では `tzmod`・`tzmod_sha256`）を検証してリンクします。`.tzmod` は `api_sha256`・ターゲット・最適化レベル・`unit_key_prefix` が一致し、かつ `FastObject` でないもの（`--backend llvm` または `-O1`〜`-O3` / `-Os` / `-Oz` で生成したもの）が必須です。`.tzmod` が存在しない場合は `E2007`（`tzmod_missing`）、条件が一致しない場合は `E2007`（`tzmod_incompatible`）で拒否されます。
+- **出力保護と監視**: ローカル `path` 依存の `.tzapi` と `.tzmod` は `.tzlib` と同様に `-o` による上書きや `doc`・`kg`・`--emit app` の出力保護対象（`E2003`・`E2009`）となり、`tsuzuri watch` による変更監視の対象にも含まれます。
 
 ## 版の統合と共存
 
@@ -356,7 +431,7 @@ lib-b = { path = "vendor/lib-b.tzlib" }
 
 1. **間接依存と、自分に依存しているパッケージは名指しできない**: 依存パッケージがさらに依存しているパッケージ（間接依存）と、自分に依存しているパッケージ（ルートパッケージなど）のモジュールは、名前で参照できなくなりました。間接依存の名前を書くパッケージは、そのパッケージを自分の `[dependencies]` に足します。自分に依存しているパッケージは、`[dependencies]` に足すと依存が循環する（`E1011`）ので、名指しする方法がありません。依存パッケージからそのパッケージのコードを呼ぶには、依存パッケージが型クラスを宣言し、依存しているパッケージがそのインスタンスを書きます。
 2. **依存パッケージの `export def` はホストのシンボルにならない**: ホストへ公開される C／WebAssembly のシンボル `tz_<name>` になるのは、ルートパッケージの `export def` だけです。依存パッケージの `export def` は、そのパッケージの公開関数として呼べますが、シンボルは出力されず、ヘッダーとバインディングにも現れません。同じ名前の `export def` を持つ 2 つの依存パッケージ（同じパッケージの 2 つの版を含む）を、同じビルドに入れられます。ホストへ公開する関数は、ルートパッケージに `export def` として書きます。
-3. **依存パッケージのインスタンスはパッケージ単位のオーファン規則に従う**: 依存パッケージが宣言する `instance` は、型クラスの種類によらず、そのパッケージが型クラスを宣言しているか、ディスパッチ位置（型引数が 1 つの型クラスではその型）の先頭の型コンストラクタを宣言している必要があります。どちらでもないインスタンス（標準ライブラリの型クラスを、標準ライブラリの型やほかのパッケージの型に対して実装するものなど）は `E1016`（`orphan_instance`）です。`build --emit tzlib`・`publish`（`--git` と `--tzlib-url` の両方）、および `.tzlib` を入力とする `check`・`audit` でもルートパッケージに対して同じ規則を適用します（違反時は `--emit tzlib` もファイルを書き出しません）。一方、ディレクトリ入力の `check`・`test`・`doc`・`build`・`run` とマニフェストのないプログラムは以前と同じ規則です（[型クラスのオーファン規則](../types/type-classes.md#オーファン規則e1016-orphan_instance)）。
+3. **依存パッケージのインスタンスはパッケージ単位のオーファン規則に従う**: 依存パッケージが宣言する `instance` は、型クラスの種類によらず、そのパッケージが型クラスを宣言しているか、ディスパッチ位置（型引数が 1 つの型クラスではその型）の先頭の型コンストラクタを宣言している必要があります。どちらでもないインスタンス（標準ライブラリの型クラスを、標準ライブラリの型やほかのパッケージの型に対して実装するものなど）は `E1016`（`orphan_instance`）です。`build --emit tzlib`・`--emit tzmod`・`--emit tzapi`・`publish`（`--git` と `--tzlib-url` の両方）、および `.tzlib`・`.tzapi` を入力とする `check`・`audit` でもルートパッケージに対して同じ規則を適用します（違反時はアーカイブを書き出しません）。一方、ディレクトリ入力の `check`・`test`・`doc`・`build`・`run` とマニフェストのないプログラムは以前と同じ規則です（[型クラスのオーファン規則](../types/type-classes.md#オーファン規則e1016-orphan_instance)）。
 
 ## ターゲット別のソース（`[sources]`）
 
@@ -466,7 +541,7 @@ tsuzuri audit .
 tsuzuri audit . --target x86_64-pc-windows-msvc
 ```
 
-`tsuzuri audit` を CI に組み込むことで、依存パッケージが要求している権限の妥当性と、未監査の `extern` バインディングの有無を機械的に検査できます。入力には `.tzlib` も渡せます。
+`tsuzuri audit` を CI に組み込むことで、依存パッケージが要求している権限の妥当性と、未監査の `extern` バインディングの有無を機械的に検査できます。入力には `.tzlib` および `.tzapi` も渡せます。
 
 `audit` は、ターゲット（`--target`、省略時はコンパイラを動かしているマシン）のソースを `check` と同じに検査したうえで、`[sources]` がほかのターゲットに割り当てたディレクトリのソースと、`@cfg` がターゲットから除いた宣言からも、`extern` の宣言（関数、`extern view`、データシンボル、`extern class`・`extern category`・`extern protocol`・`extern interface`）を構文から読み取って報告に加えます。
 

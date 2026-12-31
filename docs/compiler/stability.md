@@ -82,7 +82,7 @@ Tsuzuri はビルド日に基づく `YYYY.MM.DD+stable.N`（先頭ゼロなし 1
 
 ## `tsuzuri api-diff` による公開 API 互換性検査
 
-パッケージのリリース前には、旧バージョンのワークツリー等と比較して意図しない破壊的変更が混入していないかを `tsuzuri api-diff` で検証します。`api-diff` は `--target` を取らず、コンパイラを動かしているマシンのターゲットのソースと宣言（`[sources]` と `@cfg` が選ぶもの）だけを比べます。ほかのターゲットの宣言やディレクトリだけの変更は報告されず、終了コードは `0` のままです。
+パッケージのリリース前には、旧バージョンのワークツリー等と比較して意図しない破壊的変更が混入していないかを `tsuzuri api-diff` で検証します。比較対象にはパッケージディレクトリ、ルートファイル、`.tzlib`、および `.tzapi` を自由に組み合わせて指定できます。`[sources]` や `@cfg` を使用するパッケージでは `--target` 省略時に全 7 ターゲットプロファイルが比較され、`--target` を指定すると単一ターゲットに絞り込んで比較できます。
 
 ```sh
 git worktree add ../mylib-prev v0.2.0
@@ -99,12 +99,12 @@ tsuzuri api-diff ../mylib-prev . --effective
 | 公開 `union` へのケース追加・削除・ペイロード変更・順序変更 | `breaking` | 網羅的 `match` が `E1021` になるため |
 | `extern class` の実行時クラス名・基底クラス・スレッド修飾子（`sync` / `main`）の変更、メンバーの削除やセレクタ・型・所有権属性の変更 | `breaking` | クラス階層・スレッド安全性・メッセージ送信の C ABI および参照カウント規約が変化するため（新規メンバーの追加は `non-breaking`） |
 | 既定実装を持たない `class` メソッドの追加、既存既定実装の削除 | `breaking` | 既存の外部 `instance` 実装がコンパイル不能になるため |
-| `deriving` や公開 `instance` の削除、`@requires`・`@refines` の追加、`@ensures`・`@returns` や効果属性（`@no_alloc` 等）の削除、公開型への `@must_consume` の追加、`extern def` の `@consumes` 対象の変更 | `breaking` | 満たしていた型クラス制約・事前/事後条件・効果保証が失われるか、呼び出し側に新たな消費義務が課されるため |
+| `deriving` や公開 `instance` の削除、`@requires`・`@refines` の追加、`@ensures`・`@returns` や効果属性（`@no_alloc` 等）の削除、公開型への `@must_consume` の追加、公開型への `@opaque` の追加、公開関数からの `@inlinable` の削除、`extern def` の `@consumes` 対象の変更 | `breaking` | 満たしていた型クラス制約・事前/事後条件・効果保証やパッケージ外への内部表現・本体公開が失われるか、呼び出し側に新たな消費義務が課されるため |
 | 公開関数のエフェクト水準拡大（`pure def` → 通常 `def` / `io def`、通常 `def` → `io def`）、コールバック引数の厳格化（`io (A -> B)` → `(A -> B)` → `pure (A -> B)`）、戻り値関数型の拡大（`pure (A -> B)` → `(A -> B)` → `io (A -> B)`）、`pure def` / `io def` の呼び出し段階境界変更、`class` メソッドのエフェクト水準変更 | `breaking` | 既存の呼び出し元やコールバック受け渡し先が `E1029` または型不一致になるため |
 | 公開関数のエフェクト水準縮小（`io def` → 通常 `def` / `pure def`、通常 `def` → `pure def`※）、コールバック引数の緩和（`pure (A -> B)` → `(A -> B)` → `io (A -> B)`）、戻り値関数型の厳格化（`io (A -> B)` → `(A -> B)` → `pure (A -> B)`） | `non-breaking` | 既存の呼び出し元および関数値受け渡し先でそのまま動作するため（※通常 `def` → `pure def` は共有借用補完によるシグネチャ変化・ジェネリック関数の純粋性証明義務増加・呼び出し段階変更を伴わない場合） |
 | 公開関数の実効所有権コントラクト 4 項目の厳格化（`--effective`） | `breaking` | `closed_return` の喪失、`retained_params`・`store_facts`（`drop_environments` 含む）・暗黙 `Copy` 型パラメータの増加により呼び出し側の借用・所有権検査が失敗し得るため |
 | 公開シグネチャに現れる型の依存パッケージを、互換の範囲が違う版に変える（`--effective`） | `breaking` | 型の名前が同じでも、利用者には別の型になるため |
-| 新規公開宣言の追加、`export` の追加、既定実装付き `class` メソッドの追加、公開型からの `@must_consume` の削除、実効所有権コントラクトの緩和（`--effective`） | `non-breaking` | 既存の呼び出し・実装を壊さない純粋な拡張または制約の緩和であるため |
+| 新規公開宣言の追加、`export` の追加、既定実装付き `class` メソッドの追加、公開型からの `@must_consume` の削除、公開型からの `@opaque` の削除（同時に公開されるフィールド・バリアントを含む）、公開関数への `@inlinable` の追加、実効所有権コントラクトの緩和（`--effective`） | `non-breaking` | 既存の呼び出し・実装を壊さない純粋な拡張または制約の緩和であるため（なお、`@opaque` を維持したままの内部フィールド・バリアント変更は公開 API の差分として報告されない） |
 | `///` ドキュメントコメントや `@complexity` / `@since` / `@see` タグの変更、`@deprecated` の追加 | `non-breaking` | 型・ABI コントラクトは不変であるため |
 
 ### 公開関数のエフェクト水準互換性マトリクス（`pure def` / `def` / `io def`）

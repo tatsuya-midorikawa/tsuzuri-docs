@@ -230,7 +230,11 @@ tree_sum sample
 | `Maybe<Port>`（整数区間付き `@newtype`） | **4 B**（基底 `i32` と同幅） | 除外された整数値（非ゼロのセンチネル値を優先。例: `1..=65535` では `65536`）を `None` として表現（[リファインメント型と `@newtype`](refinement-types.md#ゼロコスト表現と整数区間ニッチ最適化)） |
 | `Result<i64, string>` | 24 B | 1 B タグ + 7 B パディング + 16 B 共有ペイロード領域 |
 
-なお、判別共用体は `export def` / `extern def` の C ABI シグネチャには直接指定できません（`E1008`。ネイティブ `extern` における外部ハンドルの `Maybe<Handle>` のみ例外的に null ポインタ対応として許可されます）。
+なお、判別共用体は `export def` / `extern def` の C ABI シグネチャには直接指定できません（`E1008`。ネイティブ `extern` における外部ハンドルの `Maybe<Handle>` のみ例外的に null ポインタ対応として許可されます）。また、[`@opaque`](#パッケージ境界でのバリアント秘匿opaque) を付与した型に対する外側のニッチ最適化は、`.tzapi` 境界の提供側と利用側で ABI レイアウトを一致させるため無効化されます。
+
+### パッケージ境界でのバリアント秘匿（`@opaque`）
+
+公開 `union` のバリアント構成を別パッケージから隠蔽したい場合、宣言の直前に **`@opaque`** 属性を付与できます。型パラメータ・リージョンパラメータを持たず、直接または推移的に借用参照を保持しない公開 `union` にのみ指定でき（違反は `E0002` `invalid_opaque_attribute`）、別パッケージからのコンストラクタ構築やパターン分解、および自パッケージ内 `@inlinable` 関数からの内部参照は `E1004`（`opaque_type_internals_private` / `inlinable_references_private`）で拒否されます。`.tzapi` コンテナでの匿名化 ABI レイアウトや `tsuzuri api-diff` の互換性判定は[クローズド配布パッケージ（`.tzapi`）](../modules/packages.md#クローズド配布パッケージtzapi)および[安定性と互換性ポリシー](../compiler/stability.md#変更の判定基準サマリー)を参照してください。
 
 ## 自動実装 `deriving` と `@json` 属性
 
