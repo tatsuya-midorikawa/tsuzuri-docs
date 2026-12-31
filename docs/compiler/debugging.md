@@ -213,7 +213,7 @@ Timestamp               Ty Process[PID:TID]
 ## 最適化時および WebAssembly の注意点
 
 - `-O1`〜`-O3`・`-Os`・`-Oz` で `-g` を付けた場合も構造的に正しい DWARF が生成されますが、LLVM の最適化によって死活変数の消去や関数のインライン化が行われるため、一部のローカル変数が `<variable not available>` になることがあります。
-- `-O1`〜`-O3` で `-g` を付けたビルドでも、[型付き AST の簡約とループ融合](./options.md#型付き-ast-簡約フラグtsuzuri_simplify)が実行されます。呼び出し地点へ展開された式は、元の関数の行と、展開前の呼び出しを表すインラインフレームを持ちます。`tsuzuri test -g` のランナーでは実行されません。
+- `-O1`〜`-O3` で `-g` を付けたビルドでも、[型付き AST の簡約とループ融合](./options.md#型付き-ast-簡約フラグtsuzuri_simplify)が実行されます。呼び出し地点へ展開された式は、元の関数の行と、展開前の呼び出しを表すインラインフレームを持ちます。実引数で置き換えられた仮引数は値を持たないので、展開された関数のフレームに表示されません。すべての引数を表示するには `-g -O0` でビルドします。`tsuzuri test -g` のランナーでは実行されません。
 - `--target wasm32 -g` は `.wasm` 内のカスタムセクション（`.debug_info` 等）に DWARF を保持し、関数名セクション（name section）を付与します。WebAssembly トラップ境界ヘルパー `createBoundary(..., { frames: true })` と組み合わせることで、エラー時のスタックフレームに Tsuzuri 関数名を付与できます（[WebAssembly 出力](./webassembly.md) 参照）。
 
 ## 関連項目
