@@ -1,6 +1,6 @@
 # Development policy
 
-`tsuzuri-docs` はプログラミング言語 **Tsuzuri** の公式日本語リファレンスです（総合目次: `docs/index.md`）。コンパイラおよび標準ライブラリの実装元である `tatsuya-midorikawa/tsuzuri-lang`（`docs/language.md`・`src/`・`std/`）と仕様・API・診断コード・CLI オプション・バージョン表記を同期します。
+`tsuzuri-docs` はプログラミング言語 **Tsuzuri** の公式日本語リファレンスです（総合目次: `docs/index.md`）。コンパイラおよび標準ライブラリの実装元である `tatsuya-midorikawa/tsuzuri-lang`（`_docs/language.md`・`src/`・`std/`）と仕様・API・診断コード・CLI オプション・バージョン表記を同期します。
 
 - 日本語の文体と用語は `.github/instructions/natural-japanese.instructions.md` に従います。
 - コード例と検証スクリプトは `.github/instructions/no-ai-slop.instructions.md` に従います。

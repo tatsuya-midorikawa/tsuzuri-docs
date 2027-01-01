@@ -4,7 +4,7 @@
 
 ## 実在する Tsuzuri 構文・標準 API を使い、識別子や構文を捏造しない
 
-- コード例を書く前に、コンパイラ本体（`tatsuya-midorikawa/tsuzuri-lang` の `std/`・`docs/language.md`）のシグネチャと引数順序（主語末尾規約: `docs/stdlib/conventions.md`）を確認する。
+- コード例を書く前に、コンパイラ本体（`tatsuya-midorikawa/tsuzuri-lang` の `std/`・`_docs/language.md`）のシグネチャと引数順序（主語末尾規約: `docs/stdlib/conventions.md`）を確認する。
   - CRC32・バイト検索・スライス比較・一括コピーを示す例では、手書きの要素ループではなく `Checksum.crc32`・`Bytes.find`・スライスの `Eq` / `Ord`・`Array.blit` を使う。
   - 他言語の型名や構文を混ぜない（Tsuzuri の型パラメータは `<T>` ではなく `<'a>` または `<const N: i64>` と書き、0 引数定義の呼び出しは F# 風の `Vec.empty ()` ではなく空白なしの `Vec.empty()`・`Default.default()` と書く。JavaScript で存在しないプロパティを `delete` しない）。
   - コンパイルエラー（`E1006` 等）を意図的に示す例を除き、`` ```tsuzuri `` コードフェンスはすべて行頭（第 1 列）から開始し、`scripts/check-docs.mjs` の検査を通す。

@@ -8,12 +8,12 @@ Tsuzuri 本体リポジトリ（`tatsuya-midorikawa/tsuzuri-lang`）では、言
 
 - 仕様規則は `LEX`・`SYN`・`TYP`・`OWN`・`EVL`・`NUM`・`STR`・`CTL`・`MOD`・`TSK`・`DIA`・`CLI`・`ABI`・`STD`・`EDN` の **15 領域**に分類され、`OWN-012` のような安定した ID を持ちます。
 - 一度発行された規則 ID は決して別の意味に再利用されません。仕様変更により意味が変わる場合は旧 ID を `retired` とし、新しい連番を採番します（[安定性と互換性ポリシー](./stability.md) 参照）。
-- 本体リポジトリの `spec/rules/<AREA>.md` が各規則の規範文・仕様書リンク・テスト一覧を一元管理し、`tests/conformance/<AREA>/` 配下のテストプログラムがネイティブ（`-O0` / `-O3`）や WebAssembly（`wasm32`）での一致を実機検証します。
+- 本体リポジトリの `_specs/rules/<AREA>.md` が各規則の規範文・仕様書リンク・テスト一覧を一元管理し、`tests/conformance/<AREA>/` 配下のテストプログラムがネイティブ（`-O0` / `-O3`）や WebAssembly（`wasm32`）での一致を実機検証します。
 - 実行検証は `node scripts/conformance.mjs`、規則表・テスト・仕様書マーカー間の静的整合性検査とカバレッジ集計は `node scripts/check-spec.mjs` で行います。
 
 ## 全 15 領域の分類
 
-`spec/rules/<AREA>.md` および `tests/conformance/<AREA>/` は以下の 15 領域で構成されています。
+`_specs/rules/<AREA>.md` および `tests/conformance/<AREA>/` は以下の 15 領域で構成されています。
 
 | 領域コード | 対象分野 | 主な検証対象 |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ Tsuzuri 本体リポジトリ（`tatsuya-midorikawa/tsuzuri-lang`）では、言
 | `STD` | 標準ライブラリ | 引数順序規約（対象が末尾）、主要コレクション・数値・テキスト・I/O モジュールの境界条件とトラップ仕様 |
 | `EDN` | 言語仕様統一・マニフェスト互換性 | 単一言語仕様のもとでの `[package]` 未知キー拒否（`E0002`）および予約語・正準構文の一貫性 |
 
-## 規則表（`spec/rules/<AREA>.md`）の形式
+## 規則表（`_specs/rules/<AREA>.md`）の形式
 
 各領域の規則ファイルは `| ID | Rule | Doc | Tests | Status |` の 5 列からなるテーブルを保持します。
 
@@ -41,7 +41,7 @@ Tsuzuri 本体リポジトリ（`tatsuya-midorikawa/tsuzuri-lang`）では、言
 | --- | --- |
 | `ID` | `<AREA>-<3桁連番>`（`001` から昇順、欠番や再利用は禁止） |
 | `Rule` | RFC 2119 スタイルの助動詞（`MUST`・`MUST NOT`・`MAY` のいずれか。曖昧な `SHOULD` は使用禁止）を含む 240 文字以内の完結した英語 1 文 |
-| `Doc` | 本体リポジトリ内の仕様書（`docs/language.md` 等）における該当箇所へのリンク |
+| `Doc` | 本体リポジトリ内の仕様書（`_docs/language.md` 等）における該当箇所へのリンク |
 | `Tests` | その規則を検証する適合性テスト名の一覧（`check-spec.mjs --write` が自動更新） |
 | `Status` | `active`（現行有効）または `retired`（廃止済み履歴） |
 
@@ -73,7 +73,7 @@ CLI サブコマンド自体の終了コードや生成ファイルを検証す�
 
 ## 検証コマンドの実行方法
 
-Tsuzuri 本体リポジトリのルートで以下のスクリプトを実行することで、適合性テストの実行と仕様整合性の検証を行えます（領域別の最新カバレッジ集計表は本体リポジトリの `spec/README.md` で自動管理されています）。
+Tsuzuri 本体リポジトリのルートで以下のスクリプトを実行することで、適合性テストの実行と仕様整合性の検証を行えます（領域別の最新カバレッジ集計表は本体リポジトリの `_specs/README.md` で自動管理されています）。
 
 ```sh
 # 全 15 領域の適合性テストを実行
