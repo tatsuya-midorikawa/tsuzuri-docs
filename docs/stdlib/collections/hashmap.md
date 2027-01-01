@@ -149,7 +149,7 @@ $"{ seeded["y"] } {HashMap.longest_probe seeded >= 0}"
 
 なお、SipHash-1-3 は `Hash.hash` が返した64ビットダイジェストに対して鍵付き最終混合を行います。完全な64ビットハッシュ衝突自体を排除したい信頼不能入力に対しては、最悪でも比較 $O(\log n)$ が保証される順序付き [Map](./map.md) の使用も有効です。
 
-## 公開関数一覧（全34関数）
+## 公開関数一覧（全38関数）
 
 ### 生成・シード・容量・診断
 
@@ -181,6 +181,8 @@ $"{ seeded["y"] } {HashMap.longest_probe seeded >= 0}"
 | `HashMap.try_at_ref` | `(Hash<'key>, Eq<'key>) => ref 'key -> ref HashMap<'key, 'value> -> Maybe<ref 'value>` | キーを共有借用し、1回の探査で `Maybe<ref 'value>` を返す |
 | `HashMap.insert` | `(Hash<'key>, Eq<'key>) => own 'key -> own 'value -> own HashMap<'key, 'value> -> HashMap<'key, 'value>` | エントリを追加または値を上書きした新しいマップを返す |
 | `HashMap.insert_mut` | `(Hash<'key>, Eq<'key>) => own 'key -> own 'value -> ref mut HashMap<'key, 'value> -> Maybe<'value>` | インプレースでエントリを追加または上書きし、置換時は旧値を `Some`（新規は `None`）で返す |
+| `HashMap.change` | `(Hash<'key>, Eq<'key>) => own 'key -> own (Maybe<'value> -> Maybe<'value>) -> own HashMap<'key, 'value> -> HashMap<'key, 'value>` | 単一プローブで現在値（`Some` / `None`）を変換関数へ渡し、`Some` なら挿入・置換、`None` なら削除した新しいマップを返す |
+| `HashMap.change_mut` | `(Hash<'key>, Eq<'key>) => own 'key -> own (Maybe<'value> -> Maybe<'value>) -> ref mut HashMap<'key, 'value> -> unit` | 単一プローブで現在値をインプレース挿入・置換・削除する |
 | `HashMap.get_or_insert` | `(Hash<'key>, Eq<'key>, Copy<'value>) => own 'key -> own 'value -> own HashMap<'key, 'value> -> (HashMap<'key, 'value> * 'value)` | キーが存在すれば既存値、不在なら `default_value` を挿入し `(map, value)` を返す |
 | `HashMap.get_or_insert_with` | `(Hash<'key>, Eq<'key>, Copy<'value>) => own 'key -> own (unit -> 'value) -> own HashMap<'key, 'value> -> (HashMap<'key, 'value> * 'value)` | キー不在時のみ `make ()` を評価して挿入し `(map, value)` を返す |
 | `HashMap.try_insert` | `(Hash<'key>, Eq<'key>, Copy<'value>) => own 'key -> own 'value -> own HashMap<'key, 'value> -> (HashMap<'key, 'value> * 'value * bool)` | 単一プローブで不在時のみ `(key, value)` を挿入し `(map, value, true)`、既存時は無変更で `(map, existing, false)` を返す |
@@ -196,9 +198,11 @@ $"{ seeded["y"] } {HashMap.longest_probe seeded >= 0}"
 | 関数 | シグネチャ | 説明 |
 | --- | --- | --- |
 | `HashMap.to_array` | `(Copy<'key>, Copy<'value>) => ref HashMap<'key, 'value> -> [('key * 'value)]` | エントリ配列順の `(key, value)` タプル配列を返す |
+| `HashMap.of_array` | `(Hash<'key>, Eq<'key>) => own [('key * 'value)] -> HashMap<'key, 'value>` | 所有タプル配列から容量を事前確保して一括構築する（重複キーは後の値が優先） |
 | `HashMap.keys` | `Copy<'key> => ref HashMap<'key, 'value> -> ['key]` | エントリ配列順のキー配列を返す |
 | `HashMap.values` | `Copy<'value> => ref HashMap<'key, 'value> -> ['value]` | エントリ配列順の値配列を返す |
 | `HashMap.fold` | `own ('state -> ref 'key -> ref 'value -> 'state) -> own 'state -> ref HashMap<'key, 'value> -> 'state` | エントリ配列順にキーと値を共有借用して左畳み込みを行う |
+| `HashMap.try_fold` | `own ('state -> ref 'key -> ref 'value -> Result<'state, 'error>) -> own 'state -> ref HashMap<'key, 'value> -> Result<'state, 'error>` | `Result.Error` で即座に短絡終了する左畳み込みを行う |
 | `HashMap.iter` | `ref { r } HashMap<'key, 'value> -> HashMap.Iter<'key, 'value> { r }` | エントリ配列順に `(ref 'key * ref 'value)` を列挙する `Iterator` レコードを返す |
 
 ## 計算量
@@ -226,6 +230,8 @@ $"{ seeded["y"] } {HashMap.longest_probe seeded >= 0}"
 | `HashMap.at` | 平均 $O(1)$、最悪 $O(n)$ | - | `HashMap.at_ref` |
 | `HashMap.insert_mut` | 償却 $O(1)$、最悪 $O(n \cdot n)$ | 0.1.0 | `HashMap.insert` |
 | `HashMap.insert` | 償却 $O(1)$、最悪 $O(n \cdot n)$ | - | - |
+| `HashMap.change_mut` | 償却 $O(1)$、最悪 $O(n \cdot n)$ | 0.1.0 | `HashMap.change` |
+| `HashMap.change` | 償却 $O(1)$、最悪 $O(n \cdot n)$ | 0.1.0 | `HashMap.change_mut` |
 | `HashMap.remove_mut` | 平均 $O(1)$、最悪 $O(n)$ | 0.1.0 | `HashMap.remove_ref` |
 | `HashMap.clear_mut` | $O(k)$ | 0.1.0 | - |
 | `HashMap.reserve_mut` | $O(k)$ | 0.1.0 | `HashMap.with_cap` |
@@ -241,7 +247,9 @@ $"{ seeded["y"] } {HashMap.longest_probe seeded >= 0}"
 | `HashMap.to_array` | $O(n)$ | - | - |
 | `HashMap.keys` | $O(n)$ | - | - |
 | `HashMap.values` | $O(n)$ | - | - |
+| `HashMap.of_array` | 平均 $O(n)$、最悪 $O(n \cdot n)$ | 0.1.0 | `HashMap.to_array` |
 | `HashMap.fold` | $O(n)$ | - | - |
+| `HashMap.try_fold` | $O(n)$ | 0.1.0 | `HashMap.fold` |
 | `HashMap.iter` | $O(1)$ | - | - |
 <!-- /generated:complexity:HashMap -->
 

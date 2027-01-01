@@ -6,10 +6,10 @@
 
 ## 要点
 
-- スタック値イテレータ生成関数 **7 関数**、バイト列・文字列のゼロコピー／ゼロアロケーション走査 **9 関数**、アダプタ **9 関数**、ステップ進行・終端消費・収集 **12 関数**の計 **37 公開関数**と **24 個の具体イテレータ型**を提供します。
+- スタック値イテレータ生成関数 **9 関数**（ゼロ確保スライスビュー `windows`・`chunks` を含む）、バイト列・文字列のゼロコピー／ゼロアロケーション走査 **9 関数**、アダプタ **13 関数**、ステップ進行・終端消費・数値集計・収集 **16 関数**の計 **47 公開関数**と **30 個の具体イテレータ型**を提供します。
 - 組み込みプロトコル `Iterator<Self, Item>`（メソッド `Iterator.next :: ref mut Self -> Maybe<Item>`）ではイテレータ型 `Self` が要素型 `Item` を一意に決定します。`dyn Iterator` による動的ディスパッチは行わず、記述するとコンパイル時に `E1028` となります。
 - `for pattern in iter do body` は値渡しでイテレータを消費し（非 `Copy` 型は `break` 脱出時を含めループ終了時に 1 回だけ `Drop`）、`for pattern in ref mut iter do body` は呼び出し元のイテレータ状態をインプレースで進めるため `break` 後も残りの要素を読み進められます（共有参照 `ref Self` の反復は `E1005`）。
-- 公開される全 24 個のイテレータレコード型はいずれもオペークであり、モジュール外からの直接構築・フィールドアクセス・レコード分解・レコード更新は `E1022` となります。
+- 公開される全 30 個のイテレータレコード型はいずれもオペークであり、モジュール外からの直接構築・フィールドアクセス・レコード分解・レコード更新は `E1022` となります。
 - 入力スライスや文字列を借用するイテレータ（`SliceIter`・`ByteLines`・`ByteSplitByte`・`ByteSplit`・`Utf8Split`・`Utf8Chars`・`Chars`・`LineRanges`・`SplitRanges`）は、各ステップの排他借用と元データの共有借用リージョン `{ r }` を分離しており、元データのスコープ外脱出（`E1013`）やイテレータ生存中の書き換え（`E1014`）を静的に防ぎつつ `@no_alloc` 関数内でも動作します。この分離は、アダプタ（`take`・`skip`・`step_by`・`enumerate`・`map`・`filter`・`filter_map`・`chain`・`zip`）を重ねたイテレータと、`Iter.next (ref mut it)` の呼び出しでも成り立つので、`Iter.last (Iter.take 3 (Iter.slice (ref xs)))` のようにアダプタの後ろで `last`・`find`・`nth`・`to_vec`・`to_array`・`collect_into`・参照を累積値に持つ `fold` を使えます。イテレータの型が具体型か、重複のない一意な総称 `Iterator` インスタンスへ解決される場合（制約付き総称インスタンスを含む）は、`Iterator.next (ref mut it)`、パイプライン `ref mut it |> Iterator.next`、`ref mut` パラメータへの連続呼び出し `Iterator.next it`、および `for` の要素でも成り立ちます。
 - 自身の記憶域を貸し出す lending イテレータの要素は、アダプタを挟んでも次のステップへ持ち越せません（`E1014`・`E1013`）。型変数そのものをレシーバとする呼び出しなど、一意なインスタンスへ解決されないメソッド呼び出しでは、要素がイテレータの排他借用を持つものとして扱われるため、2 つの要素を同時に使う形や要素を外の変数へ持ち越す形は `E1014` です。この場合は `Iter.next (ref mut it)` と書くと受理されます（[ループ構文](../../expressions/loops.md#値型-iteratorself-item-とインプレース反復)）。
 - 操作対象を受け取るすべての公開関数は[引数の順序](../conventions.md)に従い、対象のイテレータ・スライス・文字列・出力先 `Vec` を**最後の引数**に配置します。
@@ -49,7 +49,7 @@ $"sum={sum} head={head} next={after_break} lines={lines}"
 - **単一イテレータのアダプタ・終端関数**: 個数・ステップ幅・インデックス・コールバック・初期アキュムレータが先に並び、対象の `iter` が最後です（例: `Iter.take count iter`、`Iter.step_by step iter`、`Iter.map transform iter`、`Iter.filter predicate iter`、`Iter.fold folder state iter`、`Iter.nth index iter`、`Iter.next (ref mut iter)`）。
 - **2 つのイテレータを結合するアダプタ**: `Iter.chain first iter` と `Iter.zip first iter` は自然な左右順で先行・左辺の `first` を第 1 引数、後続・右辺の `iter` を最後の引数に取ります。
 - **既存ベクタへの収集**: `Iter.collect_into iter (ref mut output)` は、読み取られる `iter` を先、書き換えられる出力先 `output: ref mut Vec<'a>` を最後の引数に置きます。借用を持つ要素（`Iter.slice` の要素 `ref 'a` など）も格納でき、その借用は `output` の所有者が保持するものとして扱われます。そのため、`output` を使い終わるまで元データを書き換えられず（`E1014`）、`output` が元データより長く生きることもできません（`E1013`）。
-- **生成関数とデリミタ走査**: デリミタ（区切り）を取る `Iter.split_byte sep bytes`・`Iter.split_bytes sep bytes`・`Iter.split_utf8 sep text`・`Iter.split_ranges sep text` はすべて区切り `sep` を第 1 引数、走査対象の `bytes` / `text` を最後の引数に置きます。また `Iter.repeat_n count value` は回数 `count` が先、`Iter.unfold step state` は遷移コールバック `step` が先で初期状態 `state` が最後、`Iter.range start finish` は半開区間 `[start, finish)` の境界順です（`Iter.empty()` は 0 引数生成関数です）。
+- **生成関数とデリミタ走査**: スライスビュー `Iter.windows size items`・`Iter.chunks size items` は幅 `size` が先で対象スライス `items` が最後です（`size <= 0` はトラップ）。デリミタ（区切り）を取る `Iter.split_byte sep bytes`・`Iter.split_bytes sep bytes`・`Iter.split_utf8 sep text`・`Iter.split_ranges sep text` はすべて区切り `sep` を第 1 引数、走査対象の `bytes` / `text` を最後の引数に置きます。また `Iter.repeat_n count value` は回数 `count` が先、`Iter.unfold step state` は遷移コールバック `step` が先で初期状態 `state` が最後、`Iter.range start finish` は半開区間 `[start, finish)` の境界順です（`Iter.empty()` は 0 引数生成関数です）。
 
 ```tsuzuri run=[12,%2024,%2036]
 let mut out: Vec<i64> = Vec.with_cap 4
@@ -208,7 +208,7 @@ test "Iter の生成・ゼロコピー走査・アダプタ・終端集計はヒ
     )
 ```
 
-## 具体イテレータ型一覧（全 24 型）
+## 具体イテレータ型一覧（全 30 型）
 
 すべてのレコード型はオペーク（モジュール外からの構築・フィールド参照は `E1022`）であり、`Iterator<Self, Item>` を実装します。
 
@@ -219,6 +219,8 @@ test "Iter の生成・ゼロコピー走査・アダプタ・終端集計はヒ
 | `Iter.RepeatN<'a>` | `'a`（`Copy<'a>`） | `Iter.repeat_n` | 同じ `Copy` 値を指定回数返すイテレータ |
 | `Iter.RangeIter` | `i64` | `Iter.range` | 半開区間 `[start, finish)` の整数イテレータ |
 | `Iter.SliceIter<'a> { r }` | `ref { r } 'a` | `Iter.slice` | スライス要素を先頭から共有借用するイテレータ |
+| `Iter.Windows<'a> { r }` | `ref { r } ['a]` | `Iter.windows` | 幅 `size` のスライディングウィンドウ共有スライスイテレータ（ゼロ確保） |
+| `Iter.Chunks<'a> { r }` | `ref { r } ['a]` | `Iter.chunks` | 最大幅 `size` の非重複チャンク共有スライスイテレータ（ゼロ確保） |
 | `Iter.DrainBack<'a> { r }` | `'a` | `Iter.drain_back` | `Vec<'a>` 末尾から要素を逆順にポップするイテレータ |
 | `Iter.Unfold<'state, 'a>` | `'a` | `Iter.unfold` | `ref mut 'state` をインプレース更新する状態遷移イテレータ |
 | `Iter.ByteLines { r }` | `ref { r } [ubyte]` | `Iter.lines_bytes`, `Iter.lines_utf8` | `\n` / `\r\n` 区切りのゼロコピー行スライスイテレータ |
@@ -238,10 +240,14 @@ test "Iter の生成・ゼロコピー走査・アダプタ・終端集計はヒ
 | `Iter.FilterMap<'it, 'a, 'b>` | `'b` | `Iter.filter_map` | `Maybe.Some` を返した変換結果のみを通過させるアダプタ |
 | `Iter.Chain<'first, 'it>` | `'a` | `Iter.chain` | 2 つの同要素型イテレータを直列連結するアダプタ |
 | `Iter.Zip<'first, 'it>` | `('a * 'b)` | `Iter.zip` | 2 つのイテレータをロックステップで組にするアダプタ |
+| `Iter.TakeWhile<'it, 'a>` | `'a` | `Iter.take_while` | 条件関数が真の間のみ要素を返し、最初の偽で終了するアダプタ |
+| `Iter.SkipWhile<'it, 'a>` | `'a` | `Iter.skip_while` | 先頭の条件を満たす連続要素を読み飛ばして残りを返すアダプタ |
+| `Iter.FlatMap<'it, 'a, 'inner>` | `'b` | `Iter.flat_map` | 各要素から生成した内側イテレータを平坦化して順次返すアダプタ |
+| `Iter.Scan<'it, 'state, 'a>` | `'state` | `Iter.scan` | 累積状態を更新しながら各ステップの中間状態を返すアダプタ |
 
-## 公開関数一覧（全 37 関数）
+## 公開関数一覧（全 47 関数）
 
-### スタック値イテレータ生成関数（7 関数）
+### スタック値イテレータ生成関数（9 関数）
 
 | 関数 | 型シグネチャ | 計算量 | 説明 |
 | --- | --- | --- | --- |
@@ -250,6 +256,8 @@ test "Iter の生成・ゼロコピー走査・アダプタ・終端集計はヒ
 | `Iter.repeat_n` | `Copy<'a> => own i64 -> own 'a -> RepeatN<'a>` | 生成 $O(1)$ | `value` を `count` 回返すイテレータを作る（`count <= 0` は 0 回） |
 | `Iter.range` | `own i64 -> own i64 -> RangeIter` | 生成 $O(1)$ | 半開整数区間 `[start, finish)` を昇順に返す `pure` イテレータを作る |
 | `Iter.slice` | `{ r } :: ref { r } ['a] -> SliceIter<'a> { r }` | 生成 $O(1)$ | スライス `items` の各要素を順に共有借用するイテレータを作る |
+| `Iter.windows` | `{ r } :: own i64 -> ref { r } ['a] -> Windows<'a> { r }` | 生成 $O(1)$ | 幅 `size` のスライディングウィンドウ共有スライス `ref { r } ['a]` をゼロ確保で順に返す（`size <= 0` はトラップ、`pure`） |
+| `Iter.chunks` | `{ r } :: own i64 -> ref { r } ['a] -> Chunks<'a> { r }` | 生成 $O(1)$ | 最大幅 `size` の非重複チャンク共有スライス `ref { r } ['a]` をゼロ確保で順に返す（`size <= 0` はトラップ、`pure`） |
 | `Iter.drain_back` | `{ r } :: ref mut { r } Vec<'a> -> DrainBack<'a> { r }` | 1 要素 $O(1)$ | `values` の末尾から `Vec.pop_mut` で所有要素を逆順に取り出すイテレータを作る |
 | `Iter.unfold` | `own (ref mut 'state -> Maybe<'a>) -> own 'state -> Unfold<'state, 'a>` | 生成 $O(1)$ | `state` を `step` でインプレース更新しながら要素を生成するイテレータを作る |
 
@@ -267,7 +275,7 @@ test "Iter の生成・ゼロコピー走査・アダプタ・終端集計はヒ
 | `Iter.lines_ranges` | `{ r } :: ref { r } string -> LineRanges { r }` | 全走査 $O(n)$ | `string` の各行の UTF-16 半開区間 `(start, end)` を順に返す（`pure`） |
 | `Iter.split_ranges` | `{ r } :: ref { r } string -> ref { r } string -> SplitRanges { r }` | 全走査 $O(n)$ | `sep` で区切られた `string` の UTF-16 半開区間 `(start, end)` を順に返す（`pure`） |
 
-### アダプタ（9 関数）
+### アダプタ（13 関数）
 
 | 関数 | 型シグネチャ | 計算量 | 説明 |
 | --- | --- | --- | --- |
@@ -280,8 +288,12 @@ test "Iter の生成・ゼロコピー走査・アダプタ・終端集計はヒ
 | `Iter.filter_map` | `Iterator<'it, 'a> => own ('a -> Maybe<'b>) -> own 'it -> FilterMap<'it, 'a, 'b>` | 生成 $O(1)$ | `transform` が `Maybe.Some out` を返した要素のみを取り出すアダプタ |
 | `Iter.chain` | `(Iterator<'first, 'a>, Iterator<'it, 'a>) => own 'first -> own 'it -> Chain<'first, 'it>` | 生成 $O(1)$ | `first` の全要素に続けて `iter` の全要素を返すアダプタ |
 | `Iter.zip` | `(Iterator<'first, 'a>, Iterator<'it, 'b>) => own 'first -> own 'it -> Zip<'first, 'it>` | 生成 $O(1)$ | `first` と `iter` の要素を組にし、片方が終了した時点で停止するアダプタ |
+| `Iter.take_while` | `Iterator<'it, 'a> => own (ref 'a -> bool) -> own 'it -> TakeWhile<'it, 'a>` | 生成 $O(1)$ | `predicate (ref item)` が `true` を返す間のみ要素を通過させ、最初の `false` で停止するアダプタ |
+| `Iter.skip_while` | `Iterator<'it, 'a> => own (ref 'a -> bool) -> own 'it -> SkipWhile<'it, 'a>` | 生成 $O(1)$ | 先頭から `predicate (ref item)` が `true` の要素を読み飛ばし、残りの全要素を返すアダプタ |
+| `Iter.flat_map` | `(Iterator<'it, 'a>, Iterator<'inner, 'b>) => own ('a -> 'inner) -> own 'it -> FlatMap<'it, 'a, 'inner>` | 生成 $O(1)$ | 各要素を `transform` で内側イテレータへ変換して平坦化するアダプタ |
+| `Iter.scan` | `(Iterator<'it, 'a>, Copy<'state>) => own ('state -> 'a -> 'state) -> own 'state -> own 'it -> Scan<'it, 'state, 'a>` | 生成 $O(1)$ | 初期値 `state` を各要素で更新しながら中間状態を順次返すアダプタ |
 
-### ステップ進行・終端消費・収集（12 関数）
+### ステップ進行・終端消費・数値集計・収集（16 関数）
 
 | 関数 | 型シグネチャ | 計算量 | 説明 |
 | --- | --- | --- | --- |
@@ -294,6 +306,10 @@ test "Iter の生成・ゼロコピー走査・アダプタ・終端集計はヒ
 | `Iter.find` | `Iterator<'it, 'a> => own (ref 'a -> bool) -> own 'it -> Maybe<'a>` | 最悪 $O(n)$ | `predicate` を満たす最初の要素を返し、残りの走査を打ち切る |
 | `Iter.nth` | `Iterator<'it, 'a> => own i64 -> own 'it -> Maybe<'a>` | $O(\text{index})$ | 0 始まりの `index` 番目の要素を返す（`index < 0` または要素不足は `Maybe.None`） |
 | `Iter.last` | `Iterator<'it, 'a> => own 'it -> Maybe<'a>` | $O(n)$ | `iter` を終端まで消費して最後の要素を返す（空なら `Maybe.None`） |
+| `Iter.sum` | `(Iterator<'it, 'a>, Numeric<'a>) => own 'it -> 'a` | $O(n)$ | 全要素の総和を返す（空は `0`、整数は 2 の補数ラップアラウンド） |
+| `Iter.min` | `(Iterator<'it, 'a>, Ord<'a>) => own 'it -> Maybe<'a>` | $O(n)$ | 最小要素を `Some` で返す（同値は先頭優先、空は `None`） |
+| `Iter.max` | `(Iterator<'it, 'a>, Ord<'a>) => own 'it -> Maybe<'a>` | $O(n)$ | 最大要素を `Some` で返す（同値は先頭優先、空は `None`） |
+| `Iter.reduce` | `Iterator<'it, 'a> => own ('a -> 'a -> 'a) -> own 'it -> Maybe<'a>` | $O(n)$ | 先頭要素を初期値として左畳み込みし `Some` で返す（空は `None`） |
 | `Iter.collect_into` | `Iterator<'it, 'a> => own 'it -> ref mut Vec<'a> -> unit` | $O(n)$ | `output` の既存容量を再利用して `iter` の全要素を末尾へ追記する（借用を持つ要素も格納でき、その借用は `output` の所有者が保持する） |
 | `Iter.to_vec` | `Iterator<'it, 'a> => own 'it -> Vec<'a>` | $O(n)$ | 全要素を格納した新しい `Vec<'a>` を返す |
 | `Iter.to_array` | `Iterator<'it, 'a> => own 'it -> ['a]` | $O(n)$ | 全要素を格納した所有配列 `['a]` を返す |

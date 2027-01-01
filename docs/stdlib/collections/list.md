@@ -9,7 +9,7 @@
 - 型は `[|T|]`、リテラルは `[|1, 2, 3|]`、空リストは `[||]`（または `List.empty()`）です。
 - 要素は連続領域（チャンク）の連なりとして保持されます。リテラルや `new [|T|](n, f)`、`Array.to_list`、`List.map` 等で一括生成したリストは単一チャンクとなり、`List.cons` で伸ばしたリストはチャンクの連結になります。
 - `::` 演算子は**パターンマッチ専用**です（式として `1 :: xs` と書くと構文エラー `E0002`）。先頭への要素追加には `List.cons x xs` を使用します。
-- F# の `List` モジュール（廃止予定の `nth` を除く全関数）を `snake_case` 名で提供し、すべての関数で**操作対象のリストが最後の引数**に統一されています（`std/List.tz` 公開126関数およびコンパイラ組み込み関数）。
+- F# の `List` モジュール（廃止予定の `nth` を除く全関数）を `snake_case` 名で提供し、すべての関数で**操作対象のリストが最後の引数**に統一されています（`std/List.tz` 公開130関数およびコンパイラ組み込み関数）。
 - `map`・`mapi`・`iter`・`iteri`・`fold`・`fold_back` は要素の読み取りビューを受け取るため、非 `Copy` 要素のリストにもそのまま適用できます。また、`let mut` で所有するリストの既存要素に対する添字代入 `xs[i] = v` や末尾相対添字 `xs[^k]`（`^0` が末尾要素）も利用できます。
 
 ## 生成とパターンマッチ
@@ -89,7 +89,7 @@ $"lengths={lengths} has_fig={has_fig}"
 
 ## 公開関数一覧
 
-以下の表は `std/List.tz` の全126公開関数に加え、コンパイラ組み込み関数（`List.cons`、`List.tail`、`List.map`、`List.mapr`、`List.rev`、`List.to_array`、`List.foldr`、および `_owned` 入口）を機能別に網羅しています。
+以下の表は `std/List.tz` の全130公開関数に加え、コンパイラ組み込み関数（`List.cons`、`List.tail`、`List.map`、`List.mapr`、`List.rev`、`List.to_array`、`List.foldr`、および `_owned` 入口）を機能別に網羅しています。
 
 ### 長さ・先頭分解・要素取得
 
@@ -178,6 +178,8 @@ $"lengths={lengths} has_fig={has_fig}"
 | `List.partition` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> ([\|'a\|] * [\|'a\|])` | 条件関数が `true` のリストと `false` のリストに分割する |
 | `List.partition_with` | `Copy<'a> => own ('a -> Result<'b, 'c>) -> ref [\|'a\|] -> ([\|'b\|] * [\|'c\|])` | `Ok` 群と `Error` 群の2リストに振り分ける |
 | `List.fold` | `Copy<'a> => own ('state -> 'a -> 'state) -> own 'state -> ref [\|'a\|] -> 'state` | 先頭から左畳み込みを行う（読み取りビュー渡しにより非 `Copy` 可） |
+| `List.fold_map` | `(Monoid<'m>, Copy<'a>) => own ('a -> 'm) -> ref [\|'a\|] -> 'm` | 各要素を `projection` でモノイドへ射影して左畳み込みする（中間リストなし） |
+| `List.fold_mapr` | `Monoid<'m> => own (ref 'a -> 'm) -> ref [\|'a\|] -> 'm` | 要素を共有借用してモノイドへ射影し左畳み込みする（非 `Copy` 対応） |
 | `List.foldr` | `('state -> ref 'a -> 'state) -> 'state -> ref [\|'a\|] -> 'state` | 共有参照を受け取る組み込み左畳み込み（`fold_owned` は所有値固定） |
 | `List.fold2` | `(Copy<'a>, Copy<'b>) => own ('state -> 'a -> 'b -> 'state) -> own 'state -> ref [\|'a\|] -> ref [\|'b\|] -> 'state` | 2リストを先頭から左畳み込みする |
 | `List.fold_back` | `Copy<'a> => own ('a -> 'state -> 'state) -> own 'state -> ref [\|'a\|] -> 'state` | 末尾から右畳み込みを行う（読み取りビュー渡しにより非 `Copy` 可） |
@@ -198,6 +200,8 @@ $"lengths={lengths} has_fig={has_fig}"
 | `List.forall` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> bool` | 全要素が条件関数を満たすか判定する |
 | `List.forallr` | `own (ref 'a -> bool) -> ref [\|'a\|] -> bool` | 共有参照を受け取る条件関数による `forall` |
 | `List.forall2` | `(Copy<'a>, Copy<'b>) => own ('a -> 'b -> bool) -> ref [\|'a\|] -> ref [\|'b\|] -> bool` | 2リストの対応ペアで `forall` 判定する |
+| `List.count` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> i64` | 条件関数を満たす要素の個数をゼロ確保で数える |
+| `List.countr` | `own (ref 'a -> bool) -> ref [\|'a\|] -> i64` | 要素を共有借用して条件を満たす個数を数える（非 `Copy` 対応） |
 | `List.contains` | `Eq<'a> => own 'a -> ref [\|'a\|] -> bool` | 指定値と等しい要素が含まれるか判定する |
 | `List.containsr` | `Eq<'a> => ref 'a -> ref [\|'a\|] -> bool` | 検索値を共有借用で受け取る `contains` |
 | `List.find` | `Copy<'a> => own ('a -> bool) -> ref [\|'a\|] -> 'a` | 条件関数を満たす最初の要素を返す（不在ならトラップ） |
@@ -256,134 +260,138 @@ $"lengths={lengths} has_fig={has_fig}"
 以下の表は `std/List.tz` の `@complexity` タグから自動生成された時間計算量です。これに加え、組み込みの `List.cons` は償却 $O(1)$、`List.tail` は $O(1)$、`List.map`・`List.mapr`・`List.foldr`・`List.rev`・`List.to_array` はいずれも $O(n)$ です。
 
 <!-- generated:complexity:List -->
-| 関数 | 計算量 | 関連 |
-| --- | --- | --- |
-| `List.len` | $O(1)$ | - |
-| `List.is_empty` | $O(1)$ | - |
-| `List.copy` | $O(n)$ | - |
-| `List.empty` | $O(1)$ | - |
-| `List.singleton` | $O(1)$ | - |
-| `List.replicate` | $O(k)$ | - |
-| `List.init` | $O(k)$ | - |
-| `List.head` | $O(1)$ | - |
-| `List.try_head` | $O(1)$ | - |
-| `List.item` | $O(n)$ | - |
-| `List.try_item` | $O(n)$ | - |
-| `List.last` | $O(n)$ | - |
-| `List.try_last` | $O(n)$ | - |
-| `List.exactly_one` | $O(1)$ | - |
-| `List.try_exactly_one` | $O(1)$ | - |
-| `List.take` | $O(k)$ | - |
-| `List.skip` | $O(n)$ | - |
-| `List.truncate` | $O(k)$ | - |
-| `List.split_at` | $O(n)$ | - |
-| `List.take_while` | $O(n)$ | - |
-| `List.skip_while` | $O(n)$ | - |
-| `List.where` | $O(n)$ | - |
-| `List.filter` | $O(n)$ | - |
-| `List.transpose` | $O(n + k)$ | - |
-| `List.iter` | $O(n)$ | `List.iterr` |
-| `List.iterr` | $O(n)$ | `List.iter` |
-| `List.iteri` | $O(n)$ | `List.iterir` |
-| `List.iterir` | $O(n)$ | `List.iteri` |
-| `List.iter2` | $O(n)$ | - |
-| `List.iteri2` | $O(n)$ | - |
-| `List.mapi` | $O(n)$ | `List.mapir` |
-| `List.mapir` | $O(n)$ | `List.mapi` |
-| `List.map2` | $O(n)$ | - |
-| `List.mapi2` | $O(n)$ | - |
-| `List.map3` | $O(n)$ | - |
-| `List.map_fold` | $O(n)$ | - |
-| `List.map_fold_back` | $O(n)$ | - |
-| `List.collect` | $O(n + k)$ | - |
-| `List.choose` | $O(n)$ | - |
-| `List.fold` | $O(n)$ | - |
-| `List.fold2` | $O(n)$ | - |
-| `List.fold_back` | $O(n)$ | `List.foldr_back` |
-| `List.foldr_back` | $O(n)$ | `List.fold_back` |
-| `List.fold_back2` | $O(n)$ | - |
-| `List.reduce` | $O(n)$ | - |
-| `List.reduce_back` | $O(n)$ | - |
-| `List.scan` | $O(n)$ | - |
-| `List.scan_back` | $O(n)$ | - |
-| `List.exists` | $O(n)$ | `List.existsr` |
-| `List.existsr` | $O(n)$ | `List.exists` |
-| `List.exists2` | $O(n + m)$ | - |
-| `List.forall` | $O(n)$ | `List.forallr` |
-| `List.forallr` | $O(n)$ | `List.forall` |
-| `List.forall2` | $O(n + m)$ | - |
-| `List.try_find_index` | $O(n)$ | - |
-| `List.find_index` | $O(n)$ | - |
-| `List.try_find_index_back` | $O(n)$ | - |
-| `List.find_index_back` | $O(n)$ | - |
-| `List.try_find` | $O(n)$ | `List.try_findr` |
-| `List.find` | $O(n)$ | `List.findr` |
-| `List.try_find_back` | $O(n)$ | - |
-| `List.find_back` | $O(n)$ | - |
-| `List.try_findr` | $O(n)$ | `List.try_find` |
-| `List.findr` | $O(n)$ | `List.find` |
-| `List.try_pick` | $O(n)$ | - |
-| `List.pick` | $O(n)$ | - |
-| `List.partition` | $O(n)$ | - |
-| `List.partition_with` | $O(n)$ | - |
-| `List.sum` | $O(n)$ | - |
-| `List.sum_by` | $O(n)$ | - |
-| `List.average` | $O(n)$ | - |
-| `List.average_by` | $O(n)$ | - |
-| `List.min` | $O(n)$ | `List.minr` |
-| `List.max` | $O(n)$ | `List.maxr` |
-| `List.minr` | $O(n)$ | `List.min` |
-| `List.maxr` | $O(n)$ | `List.max` |
-| `List.min_by` | $O(n)$ | - |
-| `List.max_by` | $O(n)$ | - |
-| `List.compare_with` | $O(n + m)$ | - |
-| `List.containsr` | $O(n)$ | `List.contains` |
-| `List.contains` | $O(n)$ | `List.containsr` |
-| `List.append` | $O(n + m)$ | - |
-| `List.concat` | $O(n + k)$ | - |
-| `List.zip` | $O(n)$ | - |
-| `List.zip3` | $O(n)$ | - |
-| `List.unzip` | $O(n)$ | - |
-| `List.unzip3` | $O(n)$ | - |
-| `List.all_pairs` | $O(n \cdot m)$ | - |
-| `List.indexed` | $O(n)$ | - |
-| `List.pairwise` | $O(n)$ | - |
-| `List.windowed` | $O(n + k)$ | - |
-| `List.chunk_by_size` | $O(n)$ | - |
-| `List.split_into` | $O(n)$ | - |
-| `List.unfold` | $O(k)$ | - |
-| `List.permute` | $O(n)$ | - |
-| `List.insert_at` | $O(n)$ | - |
-| `List.insert_many_at` | $O(n + m)$ | - |
-| `List.remove_at` | $O(n)$ | - |
-| `List.remove_many_at` | $O(n)$ | - |
-| `List.update_at` | $O(n)$ | - |
-| `List.of_array` | $O(n)$ | - |
-| `List.of_seq` | $O(n)$ | - |
-| `List.to_seqr` | $O(n)$ | `List.to_seq` |
-| `List.to_seq` | $O(n)$ | `List.to_seqr` |
-| `List.distinct` | 平均 $O(n)$、最悪 $O(n \cdot n)$ | - |
-| `List.distinct_by` | 平均 $O(n)$、最悪 $O(n \cdot n)$ | - |
-| `List.except` | 平均 $O(n + m)$、最悪 $O(n \cdot n + n \cdot m + m \cdot m)$ | - |
-| `List.count_by` | 平均 $O(n)$、最悪 $O(n \cdot n)$ | - |
-| `List.group_by` | 平均 $O(n)$、最悪 $O(n \cdot n)$ | - |
-| `List.sort` | $O(n \log n)$ | - |
-| `List.rsort` | $O(n \log n)$ | - |
-| `List.sort_with` | $O(n \log n)$ | - |
-| `List.sort_by` | $O(n \log n)$ | - |
-| `List.rsort_by` | $O(n \log n)$ | - |
-| `List.random_shuffle_by` | $O(n)$ | - |
-| `List.random_shuffle_with` | $O(n)$ | - |
-| `List.random_choice_by` | $O(n)$ | - |
-| `List.random_choice_with` | $O(n)$ | - |
-| `List.random_choices_by` | $O(n + k)$ | - |
-| `List.random_choices_with` | $O(n + k)$ | - |
-| `List.random_sample_by` | $O(n)$ | - |
-| `List.random_sample_with` | $O(n)$ | - |
-| `List.random_shuffle` | $O(n)$ | - |
-| `List.random_choice` | $O(n)$ | - |
-| `List.random_choices` | $O(n + k)$ | - |
-| `List.random_sample` | $O(n)$ | - |
+| 関数 | 計算量 | 導入版 | 関連 |
+| --- | --- | --- | --- |
+| `List.len` | $O(1)$ | - | - |
+| `List.is_empty` | $O(1)$ | - | - |
+| `List.copy` | $O(n)$ | - | - |
+| `List.empty` | $O(1)$ | - | - |
+| `List.singleton` | $O(1)$ | - | - |
+| `List.replicate` | $O(k)$ | - | - |
+| `List.init` | $O(k)$ | - | - |
+| `List.head` | $O(1)$ | - | - |
+| `List.try_head` | $O(1)$ | - | - |
+| `List.item` | $O(n)$ | - | - |
+| `List.try_item` | $O(n)$ | - | - |
+| `List.last` | $O(n)$ | - | - |
+| `List.try_last` | $O(n)$ | - | - |
+| `List.exactly_one` | $O(1)$ | - | - |
+| `List.try_exactly_one` | $O(1)$ | - | - |
+| `List.take` | $O(k)$ | - | - |
+| `List.skip` | $O(n)$ | - | - |
+| `List.truncate` | $O(k)$ | - | - |
+| `List.split_at` | $O(n)$ | - | - |
+| `List.take_while` | $O(n)$ | - | - |
+| `List.skip_while` | $O(n)$ | - | - |
+| `List.where` | $O(n)$ | - | - |
+| `List.filter` | $O(n)$ | - | - |
+| `List.transpose` | $O(n + k)$ | - | - |
+| `List.iter` | $O(n)$ | - | `List.iterr` |
+| `List.iterr` | $O(n)$ | - | `List.iter` |
+| `List.iteri` | $O(n)$ | - | `List.iterir` |
+| `List.iterir` | $O(n)$ | - | `List.iteri` |
+| `List.iter2` | $O(n)$ | - | - |
+| `List.iteri2` | $O(n)$ | - | - |
+| `List.mapi` | $O(n)$ | - | `List.mapir` |
+| `List.mapir` | $O(n)$ | - | `List.mapi` |
+| `List.map2` | $O(n)$ | - | - |
+| `List.mapi2` | $O(n)$ | - | - |
+| `List.map3` | $O(n)$ | - | - |
+| `List.map_fold` | $O(n)$ | - | - |
+| `List.map_fold_back` | $O(n)$ | - | - |
+| `List.collect` | $O(n + k)$ | - | - |
+| `List.choose` | $O(n)$ | - | - |
+| `List.fold` | $O(n)$ | - | - |
+| `List.fold_map` | $O(n)$ | 0.1.0 | `List.fold`, `List.fold_mapr` |
+| `List.fold_mapr` | $O(n)$ | 0.1.0 | `List.fold_map` |
+| `List.fold2` | $O(n)$ | - | - |
+| `List.fold_back` | $O(n)$ | - | `List.foldr_back` |
+| `List.foldr_back` | $O(n)$ | - | `List.fold_back` |
+| `List.fold_back2` | $O(n)$ | - | - |
+| `List.reduce` | $O(n)$ | - | - |
+| `List.reduce_back` | $O(n)$ | - | - |
+| `List.scan` | $O(n)$ | - | - |
+| `List.scan_back` | $O(n)$ | - | - |
+| `List.exists` | $O(n)$ | - | `List.existsr` |
+| `List.existsr` | $O(n)$ | - | `List.exists` |
+| `List.exists2` | $O(n + m)$ | - | - |
+| `List.forall` | $O(n)$ | - | `List.forallr` |
+| `List.forallr` | $O(n)$ | - | `List.forall` |
+| `List.forall2` | $O(n + m)$ | - | - |
+| `List.count` | $O(n)$ | 0.1.0 | `List.countr` |
+| `List.countr` | $O(n)$ | 0.1.0 | `List.count` |
+| `List.try_find_index` | $O(n)$ | - | - |
+| `List.find_index` | $O(n)$ | - | - |
+| `List.try_find_index_back` | $O(n)$ | - | - |
+| `List.find_index_back` | $O(n)$ | - | - |
+| `List.try_find` | $O(n)$ | - | `List.try_findr` |
+| `List.find` | $O(n)$ | - | `List.findr` |
+| `List.try_find_back` | $O(n)$ | - | - |
+| `List.find_back` | $O(n)$ | - | - |
+| `List.try_findr` | $O(n)$ | - | `List.try_find` |
+| `List.findr` | $O(n)$ | - | `List.find` |
+| `List.try_pick` | $O(n)$ | - | - |
+| `List.pick` | $O(n)$ | - | - |
+| `List.partition` | $O(n)$ | - | - |
+| `List.partition_with` | $O(n)$ | - | - |
+| `List.sum` | $O(n)$ | - | - |
+| `List.sum_by` | $O(n)$ | - | - |
+| `List.average` | $O(n)$ | - | - |
+| `List.average_by` | $O(n)$ | - | - |
+| `List.min` | $O(n)$ | - | `List.minr` |
+| `List.max` | $O(n)$ | - | `List.maxr` |
+| `List.minr` | $O(n)$ | - | `List.min` |
+| `List.maxr` | $O(n)$ | - | `List.max` |
+| `List.min_by` | $O(n)$ | - | - |
+| `List.max_by` | $O(n)$ | - | - |
+| `List.compare_with` | $O(n + m)$ | - | - |
+| `List.containsr` | $O(n)$ | - | `List.contains` |
+| `List.contains` | $O(n)$ | - | `List.containsr` |
+| `List.append` | $O(n + m)$ | - | - |
+| `List.concat` | $O(n + k)$ | - | - |
+| `List.zip` | $O(n)$ | - | - |
+| `List.zip3` | $O(n)$ | - | - |
+| `List.unzip` | $O(n)$ | - | - |
+| `List.unzip3` | $O(n)$ | - | - |
+| `List.all_pairs` | $O(n \cdot m)$ | - | - |
+| `List.indexed` | $O(n)$ | - | - |
+| `List.pairwise` | $O(n)$ | - | - |
+| `List.windowed` | $O(n + k)$ | - | - |
+| `List.chunk_by_size` | $O(n)$ | - | - |
+| `List.split_into` | $O(n)$ | - | - |
+| `List.unfold` | $O(k)$ | - | - |
+| `List.permute` | $O(n)$ | - | - |
+| `List.insert_at` | $O(n)$ | - | - |
+| `List.insert_many_at` | $O(n + m)$ | - | - |
+| `List.remove_at` | $O(n)$ | - | - |
+| `List.remove_many_at` | $O(n)$ | - | - |
+| `List.update_at` | $O(n)$ | - | - |
+| `List.of_array` | $O(n)$ | - | - |
+| `List.of_seq` | $O(n)$ | - | - |
+| `List.to_seqr` | $O(1)$ | - | `List.to_seq` |
+| `List.to_seq` | $O(1)$ | - | `List.to_seqr` |
+| `List.distinct` | 平均 $O(n)$、最悪 $O(n \cdot n)$ | - | - |
+| `List.distinct_by` | 平均 $O(n)$、最悪 $O(n \cdot n)$ | - | - |
+| `List.except` | 平均 $O(n + m)$、最悪 $O(n \cdot n + n \cdot m + m \cdot m)$ | - | - |
+| `List.count_by` | 平均 $O(n)$、最悪 $O(n \cdot n)$ | - | - |
+| `List.group_by` | 平均 $O(n)$、最悪 $O(n \cdot n)$ | - | - |
+| `List.sort` | $O(n \log n)$ | - | - |
+| `List.rsort` | $O(n \log n)$ | - | - |
+| `List.sort_with` | $O(n \log n)$ | - | - |
+| `List.sort_by` | $O(n \log n)$ | - | - |
+| `List.rsort_by` | $O(n \log n)$ | - | - |
+| `List.random_shuffle_by` | $O(n)$ | - | - |
+| `List.random_shuffle_with` | $O(n)$ | - | - |
+| `List.random_choice_by` | $O(n)$ | - | - |
+| `List.random_choice_with` | $O(n)$ | - | - |
+| `List.random_choices_by` | $O(n + k)$ | - | - |
+| `List.random_choices_with` | $O(n + k)$ | - | - |
+| `List.random_sample_by` | $O(n)$ | - | - |
+| `List.random_sample_with` | $O(n)$ | - | - |
+| `List.random_shuffle` | $O(n)$ | - | - |
+| `List.random_choice` | $O(n)$ | - | - |
+| `List.random_choices` | $O(n + k)$ | - | - |
+| `List.random_sample` | $O(n)$ | - | - |
 <!-- /generated:complexity:List -->
 
 ### チャンク表現における定数サイズ小リストの注意点
@@ -392,7 +400,7 @@ $"lengths={lengths} has_fig={has_fig}"
 
 ## 反復走査
 
-`for x in xs do ...` は追加メモリを一切確保せず、各チャンクの連続領域を直接走査します。一方、`List.to_seq` / `List.to_seqr` は事前に $O(n)$ の一時参照バッファを構築するため、単純な1回走査には直接の `for` ループを使用します。
+`for x in xs do ...` は追加メモリを一切確保せず、各チャンクの連続領域を直接走査します。`List.to_seq` / `List.to_seqr` もチャンクカーソルによる $O(1)$ 生成の遅延走査で動作し、`List.to_seq |> Seq.take k` は $O(k)$ で完了します（単純な 1 回走査には直接の `for` ループが最小オーバーヘッドです）。
 
 ```tsuzuri run=total%3D60%20chars%3D11
 let nums = [|10, 20, 30|]

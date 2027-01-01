@@ -7,7 +7,7 @@
 ## 要点
 
 - 型は `[T]`（別名 `Array<T>`）です。コンパイル時定数長のインライン固定長配列 `[T; N]` とは別の型であり、`Array` という識別子は予約されています（再定義は `E1001`）。
-- F# の `Array` モジュール（`Array.Parallel` を除く）の全関数を `snake_case` 名で網羅し、さらに Tsuzuri 独自の参照アクセス・スライス更新（同じ配列内のコピー `copy_within` を含む）・高精度浮動小数点集計・キャッシュプリフェッチのヒントを備えています（`std/Array.tz` 公開156関数およびコンパイラ組み込み関数）。
+- F# の `Array` モジュール（`Array.Parallel` を除く）の全関数を `snake_case` 名で網羅し、さらに Tsuzuri 独自の参照アクセス・スライス更新（同じ配列内のコピー `copy_within` を含む）・高精度浮動小数点集計・キャッシュプリフェッチのヒントを備えています（`std/Array.tz` 公開158関数およびコンパイラ組み込み関数）。
 - すべての関数で**操作対象の配列が最後の引数**に統一されているため、`xs |> Array.filter p |> Array.map f` や `Array.sort >> Array.rev` のように自在に合成できます。
 - 半開区間スライス `ref xs[a..<b]`、閉区間スライス `ref xs[a..=b]`（および `ref xs[a..b]`）、開境界 `<..` / `<..<`、末尾相対インデックス `^k`（`^0` が末尾要素）をサポートします。
 - `map`・`mapi`・`iter`・`iteri`・`fold`・`fold_back` のコールバックは要素の読み取りビューを受け取るため、非 `Copy` 型の要素もそのまま処理できます。
@@ -371,7 +371,7 @@ $"updated={items} folded={folded}"
 
 ## 公開関数一覧
 
-以下の表は `std/Array.tz` の全156公開関数に加え、コンパイラ組み込み関数（`Array.at_mut`、`Array.try_at_mut`、`Array.try_as_fixed`、`Array.try_as_fixed_mut`、`Array.sub_fixed`、`Array.sub_fixed_mut`、`Array.update`、`Array.swap`、`Array.write`、`Array.replace_in`、`Array.try_replace_in`、`Array.swap_in`、`Array.split_at_mut`、`Array.prefetch_read`、`Array.prefetch_write`、`Array.concat`、`Array.to_list`、`FixedArray.init`、および `_owned` 入口）を機能別に網羅しています。
+以下の表は `std/Array.tz` の全158公開関数に加え、コンパイラ組み込み関数（`Array.at_mut`、`Array.try_at_mut`、`Array.try_as_fixed`、`Array.try_as_fixed_mut`、`Array.sub_fixed`、`Array.sub_fixed_mut`、`Array.update`、`Array.swap`、`Array.write`、`Array.replace_in`、`Array.try_replace_in`、`Array.swap_in`、`Array.split_at_mut`、`Array.prefetch_read`、`Array.prefetch_write`、`Array.concat`、`Array.to_list`、`FixedArray.init`、および `_owned` 入口）を機能別に網羅しています。
 
 ### 長さ・要素取得
 
@@ -482,6 +482,8 @@ $"updated={items} folded={folded}"
 | `Array.fold` | `Copy<'a> => own ('state -> 'a -> 'state) -> own 'state -> ref ['a] -> 'state` | 先頭から左畳み込みを行う（読み取りビュー渡しにより非 `Copy` 要素可） |
 | `Array.foldr` | `own ('state -> ref 'a -> 'state) -> own 'state -> ref ['a] -> 'state` | 共有参照を受け取る左畳み込み（`fold_owned` は所有値コールバック固定） |
 | `Array.fold_monoid` | `(Monoid<'m>, Copy<'m>) => ref ['m] -> 'm` | `Monoid.empty ()` と `Monoid.combine` で左畳み込みを行う（[Monoid](../core/monoid.md)） |
+| `Array.fold_map` | `(Monoid<'m>, Copy<'a>) => own ('a -> 'm) -> ref ['a] -> 'm` | 各要素を `projection` でモノイドへ射影して左畳み込みする（中間配列なし） |
+| `Array.fold_mapr` | `Monoid<'m> => own (ref 'a -> 'm) -> ref ['a] -> 'm` | 要素を共有借用してモノイドへ射影し左畳み込みする（非 `Copy` 対応） |
 | `Array.fold2` | `(Copy<'a>, Copy<'b>) => own ('state -> 'a -> 'b -> 'state) -> own 'state -> ref ['a] -> ref ['b] -> 'state` | 2配列の対応要素を先頭から畳み込む（長さ不一致はトラップ） |
 | `Array.fold_back` | `Copy<'a> => own ('a -> 'state -> 'state) -> own 'state -> ref ['a] -> 'state` | 末尾から右畳み込みを行う（読み取りビュー渡しにより非 `Copy` 要素可） |
 | `Array.foldr_back` | `own (ref 'a -> 'state -> 'state) -> own 'state -> ref ['a] -> 'state` | 共有参照を受け取る右畳み込み（`fold_back_owned` は所有値コールバック固定） |
@@ -646,6 +648,8 @@ $"updated={items} folded={folded}"
 | `Array.choose` | $O(n)$ | - | - |
 | `Array.fold` | $O(n)$ | - | `Array.foldr` |
 | `Array.fold_monoid` | $O(n)$ | 0.1.0 | `Array.fold`, `Parallel.fold` |
+| `Array.fold_map` | $O(n)$ | 0.1.0 | `Array.fold_monoid`, `Array.fold_mapr` |
+| `Array.fold_mapr` | $O(n)$ | 0.1.0 | `Array.fold_map` |
 | `Array.foldr` | $O(n)$ | - | `Array.fold` |
 | `Array.fold2` | $O(n)$ | - | - |
 | `Array.fold_back` | $O(n)$ | - | `Array.foldr_back` |

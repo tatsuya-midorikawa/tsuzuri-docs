@@ -7,8 +7,9 @@
 ## 要点
 
 - 型は `Seq<'a>` で、要素型 `'a` にかかわらず常に非 `Copy` 型です（内部表現はオペークであり、フィールド参照やレコード分解は `E1022` となります）。
-- .NET の `IEnumerable<T>` とは異なり、同じ `Seq` を複数回走査することはできません。`for ... in` ループ、`Seq.next`、`Seq.to_array` で一度消費すると所有権が移動し、再利用は `E1012` としてコンパイル時に防止されます。
-- `Seq.map` と `Seq.filter` は計算を即座に実行せず、終端操作（`for ... in`、`Seq.next`、`Seq.to_array`）が呼ばれた時点で1要素ずつ評価を進めます。
+- .NET の `IEnumerable<T>` とは異なり、同じ `Seq` を複数回走査することはできません。`for ... in` ループ、`Seq.next`、`Seq.fold`、`Seq.each`、`Seq.any`、`Seq.find`、`Seq.to_array` で一度消費すると所有権が移動し、再利用は `E1012` としてコンパイル時に防止されます。
+- `Seq.map`・`Seq.filter`・`Seq.take` は計算を即座に実行せず、終端操作（`for ... in`、`Seq.next`、`Seq.fold`、`Seq.each`、`Seq.any`、`Seq.find`、`Seq.to_array`）が呼ばれた時点で 1 要素ずつ評価を進めます。非エスケープの `Seq` パイプラインは `-O1` 以上でスタック上のステートマシンへ脱仮想化され、要素ごとの間接呼び出しとヒープ確保が除去されます。
+- `Seq.to_array` は生成元からサイズヒントが得られる場合に必要容量を事前確保します。
 - `for ... in` ループの途中で `break` して脱出した場合でも、未消費の先頭要素およびクロージャ環境が保持するリソースはデストラクタによって安全に解放されます。
 - `Array.to_seqr` と `List.to_seqr` は要素への共有参照を列挙する `Seq` を返します（`Array.to_seq`・`List.to_seq` も同様）。`Vec`・`Map`・`Set`・`HashMap`・`HashSet`・`SmallVec`・`Arena`・`PriorityQueue` の `iter` は各モジュールの具体 `Iterator` レコードを返し、`Seq` が必要な場合は `Seq.of_iter` で変換します。
 - ゼロアロケーションかつインプレース状態更新で高速に走査・変換したいホットパスや文字列・バイト列分割には、スタック値イテレータの [`Iter`](./iter.md) が適しています。
@@ -42,7 +43,7 @@ $"single={first} powers={powers}"
 
 ## 引数の順序
 
-[引数の順序](../conventions.md)の原則に従い、`Seq` を受け取る操作関数（`Seq.next`・`Seq.map`・`Seq.filter`・`Seq.to_array`）はすべて対象の `Seq<'a>` を**最後の引数**にとります。生成関数の `Seq.unfold` は状態遷移コールバックを第1引数、初期状態を第2引数にとり、`Seq.of_iter` は変換元の反復子を引数にとります（`Seq.empty()` は0引数、`Seq.once`・`Seq.defer` は1引数関数です）。
+[引数の順序](../conventions.md)の原則に従い、`Seq` を受け取る操作関数（`Seq.next`・`Seq.map`・`Seq.filter`・`Seq.take`・`Seq.fold`・`Seq.each`・`Seq.any`・`Seq.find`・`Seq.to_array`）はすべて対象の `Seq<'a>` を**最後の引数**にとります。生成関数の `Seq.unfold` は状態遷移コールバックを第1引数、初期状態を第2引数にとり、`Seq.of_iter` は変換元の反復子を引数にとります（`Seq.empty()` は0引数、`Seq.once`・`Seq.defer` は1引数関数です）。
 
 ```tsuzuri run=result%3D%5B0%2C%206%2C%2012%2C%2018%5D%20sum%3D36
 let result =
@@ -81,7 +82,7 @@ $"acc={acc}"
 | --- | --- | --- | --- |
 | **[Array](./array.md)** | `Array.to_seqr xs` | `Seq<ref 'a>` | インデックス昇順（`Copy` 値列は `Array.to_seq`） |
 | **[Vec](./vec.md)** | `Vec.iter v` | `Vec.Iter<'a> { r }` | インデックス昇順（`Iterator`、ヒープ確保なし） |
-| **[List](./list.md)** | `List.to_seqr xs` | `Seq<ref 'a>` | 初回に $O(n)$ で参照テーブルを構築（単純走査には直接 `for` を推奨） |
+| **[List](./list.md)** | `List.to_seqr xs` | `Seq<ref 'a>` | チャンクカーソルによる $O(1)$ 生成の遅延走査（`List.to_seq \|> Seq.take k` は $O(k)$） |
 | **[Map](./map.md)** | `Map.iter m` | `Map.Iter<'k, 'v> { r }` | キーの `Ord` 昇順（`Iterator`、ヒープ確保なし） |
 | **[Set](./set.md)** | `Set.iter s` | `Set.Iter<'k> { r }` | 要素の `Ord` 昇順（`Iterator`、ヒープ確保なし） |
 | **[HashMap](./hashmap.md)** | `HashMap.iter m` | `HashMap.Iter<'k, 'v> { r }` | 内部エントリ配列順（`Iterator`、ヒープ確保なし） |
@@ -134,9 +135,9 @@ fn sum_even_squares limit =
 $"erased={Seq.to_array (choose_seq true)} in_place={sum_even_squares 5}"
 ```
 
-## 公開関数一覧（全7公開関数 + 1組み込み関数）
+## 公開関数一覧（全12公開関数 + 1組み込み関数）
 
-`std/Seq.tz` の7公開関数およびコンパイラ組み込み関数 `Seq.next` の仕様は次のとおりです。
+`std/Seq.tz` の12公開関数およびコンパイラ組み込み関数 `Seq.next` の仕様は次のとおりです。
 
 | 関数 | シグネチャ | 計算量 | 説明 |
 | --- | --- | --- | --- |
@@ -144,10 +145,16 @@ $"erased={Seq.to_array (choose_seq true)} in_place={sum_even_squares 5}"
 | `Seq.once` | `own 'a -> Seq<'a>` | $O(1)$ | 単一の所有値 `value` のみを生成するシーケンスを返す |
 | `Seq.defer` | `own (unit -> (Seq<'a> * Maybe<'a>)) -> Seq<'a>` | $O(1)$ | 初回読み取り時に `step ()` を評価する遅延シーケンスを返す |
 | `Seq.unfold` | `Capture<'state> => own ('state -> Maybe<('a * 'state)>) -> own 'state -> Seq<'a>` | 生成 $O(1)$ / 1要素ごとに遷移1回 | 初期状態から `None` が返るまで要素と次状態を遅延生成する |
+| `Seq.of_iter` | `(Iterator<'it, 'a>, Capture<'it>) => own 'it -> Seq<'a>` | 生成 $O(1)$ / 1要素ごとに1ステップ | 任意の値型 `Iterator<'it, 'a>` を遅延 `Seq<'a>` へ変換する |
 | `Seq.next` | `own Seq<'a> -> (Seq<'a> * Maybe<'a>)` | 先頭保持時 $O(1)$ / 遅延時ステップ1回分 | シーケンスを1段階消費し、残りのシーケンスと次要素の組を返す（組み込み） |
 | `Seq.map` | `Capture<'a> => own ('a -> 'b) -> own Seq<'a> -> Seq<'b>` | 生成 $O(1)$ / 全走査 $O(n)$ | 各要素に関数を遅延適用するシーケンスを返す |
 | `Seq.filter` | `Capture<'a> => own (ref 'a -> bool) -> own Seq<'a> -> Seq<'a>` | 生成 $O(1)$ / 全走査 $O(n)$ | 要素の共有参照が条件関数を満たすもののみを遅延抽出する |
-| `Seq.to_array` | `own Seq<'a> -> ['a]` | $O(n)$ | シーケンスを終端まで消費し、全要素を格納した所有配列を返す |
+| `Seq.take` | `Capture<'a> => own i64 -> own Seq<'a> -> Seq<'a>` | 生成 $O(1)$ / 走査 $O(k)$ | 最大で先頭 `count` 個の要素のみを遅延生成する（`count <= 0` は空） |
+| `Seq.fold` | `own ('acc -> 'a -> 'acc) -> own 'acc -> own Seq<'a> -> 'acc` | $O(n)$ | 初期値 `state` から左畳み込みで全要素を集約する |
+| `Seq.each` | `own ('a -> unit) -> own Seq<'a> -> unit` | $O(n)$ | 各要素に対して順にコールバック `action` を実行する |
+| `Seq.any` | `own (ref 'a -> bool) -> own Seq<'a> -> bool` | 最悪 $O(n)$ | いずれかの要素が `predicate` を満たせば即座に `true` で短絡終了する |
+| `Seq.find` | `own (ref 'a -> bool) -> own Seq<'a> -> Maybe<'a>` | 最悪 $O(n)$ | `predicate` を満たす最初の要素を `Some` で返し、残りの走査を打ち切る |
+| `Seq.to_array` | `own Seq<'a> -> ['a]` | $O(n)$ | シーケンスを終端まで消費し、サイズヒントに基づく事前確保で所有配列を返す |
 
 ## 関連項目
 

@@ -78,7 +78,7 @@ for (k, v) in Map.iter table do
 out
 ```
 
-## 公開関数一覧（全17関数）
+## 公開関数一覧（全29関数）
 
 ### 生成・基本情報
 
@@ -86,21 +86,29 @@ out
 | --- | --- | --- |
 | `Map.empty` | `Map<'key, 'value>` | 空のマップを生成する（`Map.empty()` で呼び出す） |
 | `Map.singleton` | `own 'key -> own 'value -> Map<'key, 'value>` | 1組のキーと値のみを持つマップを生成する |
+| `Map.of_array` | `Ord<'key> => own [('key * 'value)] -> Map<'key, 'value>` | 所有タプル配列をソートして一括構築する（重複キーは後の値が優先） |
 | `Map.len` | `ref Map<'key, 'value> -> i64` | 格納されているエントリ数を返す |
 | `Map.is_empty` | `ref Map<'key, 'value> -> bool` | エントリ数が `0` であれば `true` を返す |
 
-### 検索・更新・削除
+### 検索・更新・変換・削除
 
 | 関数 | シグネチャ | 説明 |
 | --- | --- | --- |
 | `Map.has` | `Ord<'key> => own 'key -> ref Map<'key, 'value> -> bool` | 指定キーが存在すれば `true` を返す |
+| `Map.has_ref` | `Ord<'key> => ref 'key -> ref Map<'key, 'value> -> bool` | キーを共有借用して存在判定する |
 | `Map.get` | `(Ord<'key>, Copy<'value>) => own 'key -> ref Map<'key, 'value> -> Maybe<'value>` | 対応する値をコピーして `Some` で返し、不在なら `None` を返す |
+| `Map.get_ref` | `(Ord<'key>, Copy<'value>) => ref 'key -> ref Map<'key, 'value> -> Maybe<'value>` | キーを共有借用し、対応する値のコピーを `Some`（不在なら `None`）で返す |
 | `Map.at` | `Ord<'key> => own 'key -> ref Map<'key, 'value> -> ref 'value` | 対応する値への共有参照を返す（不在時はトラップ） |
+| `Map.at_ref` | `{ r s } :: Ord<'key> => ref { s } 'key -> ref { r } Map<'key, 'value> -> ref { r } 'value` | キーを共有借用し、マップの領域 `r` に紐づく値参照を返す（不在時はトラップ） |
+| `Map.try_at_ref` | `Ord<'key> => ref 'key -> ref Map<'key, 'value> -> Maybe<ref 'value>` | キーを共有借用し、1 回の二分探索で `Maybe<ref 'value>` を返す |
 | `Map.insert` | `Ord<'key> => own 'key -> own 'value -> own Map<'key, 'value> -> Map<'key, 'value>` | エントリを挿入または値を置換した新しいマップを返す |
 | `Map.change` | `Ord<'key> => own 'key -> own (Maybe<'value> -> Maybe<'value>) -> own Map<'key, 'value> -> Map<'key, 'value>` | 単一の二分探索で現在値（`Some value` または `None`）をコールバックへ渡し、`Some` なら挿入・置換、`None` なら削除した新しいマップを返す |
 | `Map.remove` | `Ord<'key> => own 'key -> own Map<'key, 'value> -> Map<'key, 'value>` | 指定キーを削除した新しいマップを返す（不在時はそのまま返す） |
+| `Map.map` | `own (ref 'key -> 'value -> 'result) -> own Map<'key, 'value> -> Map<'key, 'result>` | キーの昇順を保ったまま各値を変換した新しいマップを返す |
+| `Map.filter` | `own (ref 'key -> ref 'value -> bool) -> own Map<'key, 'value> -> Map<'key, 'value>` | 条件関数を満たすエントリのみを残した新しいマップを返す |
+| `Map.union` | `Ord<'key> => own Map<'key, 'value> -> own Map<'key, 'value> -> Map<'key, 'value>` | 両マップを消費して線形マージした和マップを返す（重複キーは左辺を優先） |
 
-### 配列変換・畳み込み・反復・診断
+### 配列変換・畳み込み・条件判定・反復・診断
 
 | 関数 | シグネチャ | 説明 |
 | --- | --- | --- |
@@ -108,6 +116,10 @@ out
 | `Map.keys` | `Copy<'key> => ref Map<'key, 'value> -> ['key]` | 昇順に並んだキーの配列を返す |
 | `Map.values` | `Copy<'value> => ref Map<'key, 'value> -> ['value]` | キー昇順に対応する値の配列を返す |
 | `Map.fold` | `own ('state -> ref 'key -> ref 'value -> 'state) -> own 'state -> ref Map<'key, 'value> -> 'state` | キーと値を共有借用しながらキー昇順に左畳み込みを行う |
+| `Map.try_fold` | `own ('state -> ref 'key -> ref 'value -> Result<'state, 'error>) -> own 'state -> ref Map<'key, 'value> -> Result<'state, 'error>` | `Result.Error` で即座に短絡終了する左畳み込みを行う |
+| `Map.exists` | `own (ref 'key -> ref 'value -> bool) -> ref Map<'key, 'value> -> bool` | 条件関数を満たすエントリが存在するか短絡判定する |
+| `Map.forall` | `own (ref 'key -> ref 'value -> bool) -> ref Map<'key, 'value> -> bool` | 全エントリが条件関数を満たすか短絡判定する |
+| `Map.count` | `own (ref 'key -> ref 'value -> bool) -> ref Map<'key, 'value> -> i64` | 条件関数を満たすエントリの個数をゼロ確保で数える |
 | `Map.iter` | `ref { r } Map<'key, 'value> -> Map.Iter<'key, 'value> { r }` | キー昇順に `(ref 'key * ref 'value)` を列挙する `Iterator` レコードを返す |
 | `Map.chunk_count` | `ref Map<'key, 'value> -> i64` | 内部チャンク数を返す（空マップは `0`、テスト・診断用） |
 | `Map.invariants_hold` | `Ord<'key> => ref Map<'key, 'value> -> bool` | 単層上限（1,024）・多チャンク時のチャンクサイズ上限（512）・隣接チャンク和下限（> 256）・キー昇順性の不変条件を検証する（テスト用） |
@@ -117,25 +129,37 @@ out
 要素数が 1,024 以下の間は単一の連続配列（単層表現）に対する 1 回の二分探索で直接検索・更新し、1,025 要素に達した時点で 512 要素ずつのチャンク列へ分割して以降はチャンク末尾キーに対する二分探索とチャンク内二分探索の 2 段階で $O(\log n)$ 比較します。既存キーの値置換は $O(\log n)$、最大キーより大きいキーの末尾追加は最終チャンクへの追記となります。一般の新規挿入・削除は 1 チャンク内（単層時は最大 1,024 要素、多チャンク時は最大 512 要素）のシフトで完了しますが、満杯チャンクの分割や隣接チャンク（合計 256 以下）の併合が発生した場合はチャンク配列のシフトを伴うため最悪計算量は $O(n)$ と表記されます。
 
 <!-- generated:complexity:Map -->
-| 関数 | 計算量 |
-| --- | --- |
-| `Map.empty` | $O(1)$ |
-| `Map.singleton` | $O(1)$ |
-| `Map.len` | $O(1)$ |
-| `Map.is_empty` | $O(1)$ |
-| `Map.chunk_count` | $O(1)$ |
-| `Map.has` | $O(\log n)$ |
-| `Map.get` | $O(\log n)$ |
-| `Map.at` | $O(\log n)$ |
-| `Map.insert` | $O(n)$ |
-| `Map.remove` | $O(n)$ |
-| `Map.change` | $O(n)$ |
-| `Map.to_array` | $O(n)$ |
-| `Map.keys` | $O(n)$ |
-| `Map.values` | $O(n)$ |
-| `Map.fold` | $O(n)$ |
-| `Map.iter` | $O(1)$ |
-| `Map.invariants_hold` | $O(n)$ |
+| 関数 | 計算量 | 導入版 | 関連 |
+| --- | --- | --- | --- |
+| `Map.empty` | $O(1)$ | - | - |
+| `Map.singleton` | $O(1)$ | - | - |
+| `Map.len` | $O(1)$ | - | - |
+| `Map.is_empty` | $O(1)$ | - | - |
+| `Map.chunk_count` | $O(1)$ | - | - |
+| `Map.has_ref` | $O(\log n)$ | 0.1.0 | `Map.has` |
+| `Map.has` | $O(\log n)$ | - | `Map.has_ref` |
+| `Map.get_ref` | $O(\log n)$ | 0.1.0 | `Map.get` |
+| `Map.get` | $O(\log n)$ | - | `Map.get_ref` |
+| `Map.at_ref` | $O(\log n)$ | 0.1.0 | `Map.at` |
+| `Map.try_at_ref` | $O(\log n)$ | 0.1.0 | `Map.at_ref` |
+| `Map.at` | $O(\log n)$ | - | `Map.at_ref` |
+| `Map.insert` | $O(n)$ | - | - |
+| `Map.remove` | $O(n)$ | - | - |
+| `Map.change` | $O(n)$ | - | - |
+| `Map.to_array` | $O(n)$ | - | - |
+| `Map.keys` | $O(n)$ | - | - |
+| `Map.values` | $O(n)$ | - | - |
+| `Map.of_array` | $O(n \log n)$ | 0.1.0 | `Map.to_array` |
+| `Map.map` | $O(n)$ | 0.1.0 | - |
+| `Map.filter` | $O(n)$ | 0.1.0 | - |
+| `Map.union` | $O(n + m)$ | 0.1.0 | - |
+| `Map.fold` | $O(n)$ | - | - |
+| `Map.try_fold` | $O(n)$ | 0.1.0 | `Map.fold` |
+| `Map.exists` | $O(n)$ | 0.1.0 | `Map.forall` |
+| `Map.forall` | $O(n)$ | 0.1.0 | `Map.exists` |
+| `Map.count` | $O(n)$ | 0.1.0 | `Map.exists` |
+| `Map.iter` | $O(1)$ | - | - |
+| `Map.invariants_hold` | $O(n)$ | - | - |
 <!-- /generated:complexity:Map -->
 
 ## 所有権と境界条件
