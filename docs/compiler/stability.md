@@ -18,7 +18,7 @@
 | 標準ライブラリの公開 API | 公開済みモジュール・型・関数の削除や破壊的なシグネチャ変更を行わない（後述の「既知の例外」を除く） |
 | 公開 C / WebAssembly ABI | ルートパッケージの `export def` の `tz_<name>` シンボル、`--emit header` の C 型レイアウトと多重インクルード保護、`tsuzuri_*` ランタイム境界シンボル、`extern` のリンク名・import 名、`.trap.json` および `.overflow.json` の既存 JSON キー |
 | 診断コード・重要度・`kind`・JSON キー | 診断コード（`E1012` 等）や `kind`（`use_after_move` 等）の削除・改名・別条件への再利用を行わない（1 つの `kind` をより細かい `kind` へ分割する拡張のみ可）。`--json` の既存フィールド名・順序・`role`・`applicability` 語彙を維持する |
-| 適合性規則 ID | `spec/rules/` の規則 ID（`OWN-012` 等）を再利用しない。意味が変わる場合は `retired` とし新番号を付与する（[仕様規則体系と適合性テスト](./conformance.md) 参照） |
+| 適合性規則 ID | `_specs/rules/` の規則 ID（`OWN-012` 等）を再利用しない。意味が変わる場合は `retired` とし新番号を付与する（[仕様規則体系と適合性テスト](./conformance.md) 参照） |
 | 知識グラフスキーマと `tsuzuri kg` | `target/tz/kg/` のファイル構成、`manifest.json`（`tz-kg/1`）および `nodes.jsonl`・`edges.jsonl`・`tests.jsonl`・`facts/`（`tz-facts/1`）・`layout/` の既存キー名と意味、終了コード規約（フィールドや列挙値の追加は互換拡張として行われる） |
 | 各種 CLI / MCP 構造化出力 | `tsuzuri guide --json`（`tz-guide/1`）、`tsuzuri fix --json`、`tsuzuri explain --json`、`tsuzuri api-diff --json`、`tsuzuri audit --json`（`tz-audit/1` と 9 種の権限語彙）、`tsuzuri find --json`、`tsuzuri kg impact --json`、`tsuzuri kg diagram --json`、`tsuzuri test --doc --json`、および `tsuzuri mcp` のツール名・入力引数・`structuredContent` の既存キー |
 
