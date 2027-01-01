@@ -226,7 +226,7 @@ $"has_long={has_long} pos={pos} len={len}"
 
 ## 公開関数一覧
 
-以下の表は `std/Vec.tz` の全78公開関数と、コンパイラ組み込みの19関数（`empty`, `with_cap`, `len`, `cap`, `is_empty`, `push`, `push_mut`, `push_owned`, `pop`, `reserve`, `truncate`, `clear`, `set`, `swap`, `get`, `at`, `clone`, `of_array`, `to_array`）を網羅しています。
+以下の表は `std/Vec.tz` の全81公開関数と、コンパイラ組み込みの19関数（`empty`, `with_cap`, `len`, `cap`, `is_empty`, `push`, `push_mut`, `push_owned`, `pop`, `reserve`, `truncate`, `clear`, `set`, `swap`, `get`, `at`, `clone`, `of_array`, `to_array`）を網羅しています。
 
 ### 生成・変換・基本情報・要素参照
 
@@ -245,6 +245,7 @@ $"has_long={has_long} pos={pos} len={len}"
 | `Vec.at` | `i64 -> ref Vec<'a> -> ref 'a` | 指定位置の要素への共有参照を返す（範囲外はトラップ、組み込み） |
 | `Vec.get` | `Copy<'a> => i64 -> ref Vec<'a> -> Maybe<'a>` | 指定位置の要素を `Some` で返す（範囲外は `None`、組み込み） |
 | `Vec.iter` | `ref { r } Vec<'a> -> Vec.Iter<'a> { r }` | 要素への共有参照を昇順に列挙する `Iterator` レコードを返す |
+| `Vec.into_iter` | `own Vec<'a> -> Vec.IntoIter<'a>` | `Vec` を消費し、先頭から所有要素を順に取り出すオペーク `Iterator` レコードを返す |
 | `Vec.as_slice` | `ref Vec<'a> -> ref ['a]` | 初期化済みの要素を共有スライスとして複製なしで借用する |
 | `Vec.as_mut_slice` | `ref mut Vec<'a> -> ref mut ['a..]` | 初期化済みの要素を排他スライスとして複製なしで借用する（長さ・容量は不変） |
 | `Vec.at_mut` | `own i64 -> ref mut Vec<'a> -> ref mut 'a` | 指定位置の要素への排他参照を返す（範囲外はトラップ） |
@@ -346,6 +347,8 @@ $"has_long={has_long} pos={pos} len={len}"
 | `Vec.allr` | `own (ref 'a -> bool) -> ref Vec<'a> -> bool` | 共有参照を受け取る条件関数による `all` |
 | `Vec.each` | `Copy<'a> => own ('a -> unit) -> ref Vec<'a> -> unit` | 各要素に副作用関数を適用する |
 | `Vec.eachr` | `own (ref 'a -> unit) -> ref Vec<'a> -> unit` | 各要素の共有参照に副作用関数を適用する |
+| `Vec.fold` | `Copy<'a> => own ('state -> 'a -> 'state) -> own 'state -> ref Vec<'a> -> 'state` | 先頭から要素を左畳み込みする |
+| `Vec.foldr` | `own ('state -> ref 'a -> 'state) -> own 'state -> ref Vec<'a> -> 'state` | 各要素を共有借用して先頭から左畳み込みする（非 `Copy` 対応） |
 | `Vec.convert_all` | `Copy<'a> => own ('a -> 'b) -> ref Vec<'a> -> Vec<'b>` | 各要素を変換した新しい `Vec` を返す（容量は要素数ちょうど） |
 | `Vec.convert_allr` | `own (ref 'a -> 'b) -> ref Vec<'a> -> Vec<'b>` | 各要素の共有参照を変換した新しい `Vec` を返す |
 | `Vec.get_range` | `Copy<'a> => own i64 -> own i64 -> ref Vec<'a> -> Vec<'a>` | `index` から `count` 個の部分範囲を複製した `Vec` を返す |
@@ -362,6 +365,7 @@ $"has_long={has_long} pos={pos} len={len}"
 | 関数 | 計算量 | 導入版 | 関連 |
 | --- | --- | --- | --- |
 | `Vec.iter` | $O(1)$ | - | - |
+| `Vec.into_iter` | $O(n)$ | 0.1.0 | `Vec.iter` |
 | `Vec.of_seq` | $O(n)$ | - | - |
 | `Vec.of_list` | $O(n)$ | - | - |
 | `Vec.set_cap` | $O(k)$ | - | - |
@@ -433,6 +437,8 @@ $"has_long={has_long} pos={pos} len={len}"
 | `Vec.bsearch_range` | $O(\log n)$ | - | - |
 | `Vec.eachr` | $O(n)$ | - | `Vec.each` |
 | `Vec.each` | $O(n)$ | - | `Vec.eachr` |
+| `Vec.fold` | $O(n)$ | 0.1.0 | `Vec.foldr` |
+| `Vec.foldr` | $O(n)$ | 0.1.0 | `Vec.fold` |
 | `Vec.convert_allr` | $O(n)$ | - | `Vec.convert_all` |
 | `Vec.convert_all` | $O(n)$ | - | `Vec.convert_allr` |
 | `Vec.as_slice` | $O(1)$ | 0.1.0 | - |

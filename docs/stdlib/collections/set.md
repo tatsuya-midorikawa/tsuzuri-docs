@@ -70,7 +70,7 @@ let total = Set.fold (\acc x -> acc + deref x) 0 nums
 $"{joined} {total}"
 ```
 
-## 公開関数一覧（全15関数）
+## 公開関数一覧（全21関数）
 
 ### 生成・基本情報・判定
 
@@ -78,9 +78,11 @@ $"{joined} {total}"
 | --- | --- | --- |
 | `Set.empty` | `Set<'key>` | 空の集合を生成する（`Set.empty()` で呼び出す） |
 | `Set.singleton` | `own 'key -> Set<'key>` | 1要素のみを持つ集合を生成する |
+| `Set.of_array` | `Ord<'key> => own ['key] -> Set<'key>` | 所有配列をソート・重複排除して一括構築する |
 | `Set.len` | `ref Set<'key> -> i64` | 要素数を返す |
 | `Set.is_empty` | `ref Set<'key> -> bool` | 集合が空であれば `true` を返す |
 | `Set.contains` | `Ord<'key> => own 'key -> ref Set<'key> -> bool` | 指定要素が含まれていれば `true` を返す |
+| `Set.contains_ref` | `Ord<'key> => ref 'key -> ref Set<'key> -> bool` | 要素を共有借用して包含判定する |
 
 ### 追加・削除・集合演算
 
@@ -92,12 +94,16 @@ $"{joined} {total}"
 | `Set.intersect` | `(Ord<'key>, Copy<'key>) => ref Set<'key> -> ref Set<'key> -> Set<'key>` | 両辺を共有借用して共通要素からなる積集合を返す |
 | `Set.difference` | `(Ord<'key>, Copy<'key>) => ref Set<'key> -> ref Set<'key> -> Set<'key>` | 両辺を共有借用し、`left` にあって `right` にない差集合を返す |
 
-### 変換・反復・診断
+### 変換・畳み込み・条件判定・反復・診断
 
 | 関数 | シグネチャ | 説明 |
 | --- | --- | --- |
 | `Set.to_array` | `Copy<'key> => ref Set<'key> -> ['key]` | 全要素を昇順に格納した所有配列を返す |
 | `Set.fold` | `own ('state -> ref 'key -> 'state) -> own 'state -> ref Set<'key> -> 'state` | 要素を共有借用しながら昇順に左畳み込みを行う |
+| `Set.try_fold` | `own ('state -> ref 'key -> Result<'state, 'error>) -> own 'state -> ref Set<'key> -> Result<'state, 'error>` | `Result.Error` で即座に短絡終了する左畳み込みを行う |
+| `Set.exists` | `own (ref 'key -> bool) -> ref Set<'key> -> bool` | 条件関数を満たす要素が存在するか短絡判定する |
+| `Set.forall` | `own (ref 'key -> bool) -> ref Set<'key> -> bool` | 全要素が条件関数を満たすか短絡判定する |
+| `Set.count` | `own (ref 'key -> bool) -> ref Set<'key> -> i64` | 条件関数を満たす要素の個数をゼロ確保で数える |
 | `Set.iter` | `ref { r } Set<'key> -> Set.Iter<'key> { r }` | 要素への共有参照を昇順に列挙する `Iterator` レコードを返す |
 | `Set.chunk_count` | `ref Set<'key> -> i64` | 内部チャンク数を返す（空集合は `0`、テスト・診断用） |
 | `Set.invariants_hold` | `Ord<'key> => ref Set<'key> -> bool` | 単層上限（1,024）・多チャンク時のサイズ上限（512）・隣接和下限（> 256）・キー厳密昇順の不変条件を検証する（テスト用） |
@@ -107,23 +113,29 @@ $"{joined} {total}"
 以下の表は `std/Set.tz` の `@complexity` タグから自動生成された時間計算量です。包含判定は 1,024 要素以下で単層二分探索・1,025 要素以上で 2 段二分探索により $O(\log n)$、`insert` / `remove` は通常 1 チャンク内（単層時最大 1,024 要素、多チャンク時最大 512 要素）の移動で済みますが、チャンク分割・併合時に後続チャンクポインタの移動を伴うため最悪計算量は $O(n)$ となります。
 
 <!-- generated:complexity:Set -->
-| 関数 | 計算量 |
-| --- | --- |
-| `Set.empty` | $O(1)$ |
-| `Set.singleton` | $O(1)$ |
-| `Set.len` | $O(1)$ |
-| `Set.is_empty` | $O(1)$ |
-| `Set.chunk_count` | $O(1)$ |
-| `Set.contains` | $O(\log n)$ |
-| `Set.insert` | $O(n)$ |
-| `Set.remove` | $O(n)$ |
-| `Set.to_array` | $O(n)$ |
-| `Set.fold` | $O(n)$ |
-| `Set.union` | $O(n + m)$ |
-| `Set.intersect` | $O(n + m)$ |
-| `Set.difference` | $O(n + m)$ |
-| `Set.iter` | $O(1)$ |
-| `Set.invariants_hold` | $O(n)$ |
+| 関数 | 計算量 | 導入版 | 関連 |
+| --- | --- | --- | --- |
+| `Set.empty` | $O(1)$ | - | - |
+| `Set.singleton` | $O(1)$ | - | - |
+| `Set.len` | $O(1)$ | - | - |
+| `Set.is_empty` | $O(1)$ | - | - |
+| `Set.chunk_count` | $O(1)$ | - | - |
+| `Set.contains_ref` | $O(\log n)$ | 0.1.0 | `Set.contains` |
+| `Set.contains` | $O(\log n)$ | - | `Set.contains_ref` |
+| `Set.insert` | $O(n)$ | - | - |
+| `Set.remove` | $O(n)$ | - | - |
+| `Set.to_array` | $O(n)$ | - | - |
+| `Set.of_array` | $O(n \log n)$ | 0.1.0 | `Set.to_array` |
+| `Set.fold` | $O(n)$ | - | - |
+| `Set.try_fold` | $O(n)$ | 0.1.0 | `Set.fold` |
+| `Set.exists` | $O(n)$ | 0.1.0 | `Set.forall` |
+| `Set.forall` | $O(n)$ | 0.1.0 | `Set.exists` |
+| `Set.count` | $O(n)$ | 0.1.0 | `Set.exists` |
+| `Set.union` | $O(n + m)$ | - | - |
+| `Set.intersect` | $O(n + m)$ | - | - |
+| `Set.difference` | $O(n + m)$ | - | - |
+| `Set.iter` | $O(1)$ | - | - |
+| `Set.invariants_hold` | $O(n)$ | - | - |
 <!-- /generated:complexity:Set -->
 
 ## 関連項目

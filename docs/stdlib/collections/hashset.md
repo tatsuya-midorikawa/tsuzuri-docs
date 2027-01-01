@@ -118,7 +118,7 @@ HashSet.len seeded
 
 `HashSet<'key>` は内部に `HashMap<'key, unit>` を 1 つ保持するため、[HashMap の適応スロット幅圧縮](./hashmap.md#内部構造とスロット幅の適応圧縮)がそのまま適用されます。空集合ではスロット表を確保せず、テーブルサイズ `size` に応じて `i8`（`size <= 128`、1 バイト/スロット）・`i16`（`size <= 32,768`、2 バイト）・`i32`（`size <= 2^31`、4 バイト）・`i64`（それ以上、8 バイト）の非 `Copy` な `Vec` を自動選択します。プローブ処理はループ外での 1 回のタグ分岐から幅別専用関数へ境界証明付きでディスパッチされ、リサイズを伴わない新規追加では 2 重プローブを行わずに直接書き込むことでキャッシュ効率と実行速度を高めています。
 
-## 公開関数一覧（全21関数）
+## 公開関数一覧（全23関数）
 
 ### 生成・シード・容量・基本情報・診断
 
@@ -148,7 +148,9 @@ HashSet.len seeded
 | `HashSet.remove_ref` | `(Hash<'key>, Eq<'key>) => ref 'key -> own HashSet<'key> -> HashSet<'key>` | 要素を共有借用して対象要素を swap-remove した集合を返す |
 | `HashSet.remove_mut` | `(Hash<'key>, Eq<'key>) => ref 'key -> ref mut HashSet<'key> -> bool` | 要素を共有借用してインプレースで swap-remove し、削除成否を `bool` で返す |
 | `HashSet.to_array` | `Copy<'key> => ref HashSet<'key> -> ['key]` | 内部エントリ順の要素配列を返す |
+| `HashSet.of_array` | `(Hash<'key>, Eq<'key>) => own ['key] -> HashSet<'key>` | 所有配列から容量を事前確保して一括構築する |
 | `HashSet.fold` | `own ('state -> ref 'key -> 'state) -> own 'state -> ref HashSet<'key> -> 'state` | 内部エントリ順に要素を共有借用して左畳み込みを行う |
+| `HashSet.try_fold` | `own ('state -> ref 'key -> Result<'state, 'error>) -> own 'state -> ref HashSet<'key> -> Result<'state, 'error>` | `Result.Error` で即座に短絡終了する左畳み込みを行う |
 | `HashSet.iter` | `ref { r } HashSet<'key> -> HashSet.Iter<'key> { r }` | 内部エントリ順に要素の共有参照を列挙する `Iterator` レコードを返す |
 
 ## 計算量
@@ -177,7 +179,9 @@ HashSet.len seeded
 | `HashSet.contains` | 平均 $O(1)$、最悪 $O(n)$ | - | `HashSet.contains_ref` |
 | `HashSet.longest_probe` | $O(k)$ | - | - |
 | `HashSet.to_array` | $O(n)$ | - | - |
+| `HashSet.of_array` | 平均 $O(n)$、最悪 $O(n \cdot n)$ | 0.1.0 | `HashSet.to_array` |
 | `HashSet.fold` | $O(n)$ | - | - |
+| `HashSet.try_fold` | $O(n)$ | 0.1.0 | `HashSet.fold` |
 | `HashSet.iter` | $O(1)$ | - | - |
 <!-- /generated:complexity:HashSet -->
 
