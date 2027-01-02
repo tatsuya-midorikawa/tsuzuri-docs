@@ -18,6 +18,7 @@
 | ページ本文・コード例・リンクの編集 | `node scripts/check-docs.mjs <変更したページ...>` |
 | 標準ライブラリ計算量・診断カタログの同期 | `node scripts/gen-docs.mjs`（検査は `node scripts/gen-docs.mjs --check`） |
 | CLI・環境変数・診断コード・バージョン・公開標準関数の同期 | `node scripts/check-cli-docs.mjs` |
+| GitHub Pages（`_pages/`）仕様バンドルの再生成と検証 | `node scripts/build-pages.mjs` および `node scripts/check-pages.mjs` |
 | AI Slop・カスタム設定ミラーの検査 | `node .claude/skills/code-slop-audit/scripts/audit-slop.mjs --strict` |
 
 ## CI と PR 運用

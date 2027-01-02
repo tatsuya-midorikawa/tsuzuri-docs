@@ -5,6 +5,7 @@
 - **対象コンパイラバージョン**: Tsuzuri 2027.1.1+stable.4（単一言語仕様・ビルド日バージョン `YYYY.MM.DD+stable.N` 管理）
 - **対応プラットフォーム**: Windows x64 / Arm64、Linux x64 / Arm64、macOS Arm64（Apple Silicon のみ）の 5 環境、および WebAssembly（`wasm32` / `wasm64`）
 - **総合目次**: **[docs/index.md](./docs/index.md)**（全 9 部・全章のナビゲーションと学習ガイド）
+- **GitHub Pages 公開サイト（`_pages/`）**: <https://tatsuya-midorikawa.github.io/tsuzuri-docs/>（英語既定・5 言語対応のビジュアルハンドブック＆早見表＋全 152 ページ統合リファレンス）
 - **コンパイラ本体リポジトリ**: <https://github.com/tatsuya-midorikawa/tsuzuri-lang>
 
 ## Tsuzuri のコード例
@@ -85,6 +86,18 @@ node scripts/check-docs.mjs
 
 # 編集した特定のページのみを高速に検証する
 node scripts/check-docs.mjs docs/compiler/cli.md docs/compiler/options.md
+```
+
+### 4. GitHub Pages 公開サイト（`_pages/`）のバンドル生成と検証（`scripts/build-pages.mjs`・`scripts/check-pages.mjs`）
+
+`docs/**/*.md` を更新した際は、`scripts/build-pages.mjs` で `_pages/` 配下の検索インデックスおよび分割 HTML バンドルを再生成し、`scripts/check-pages.mjs` で 5 言語辞書整合・内部リンク・ガイド内 Tsuzuri コード例のコンパイルと実行を検証します。
+
+```sh
+# docs/**/*.md から _pages/ のリファレンスバンドルを再生成する
+node scripts/build-pages.mjs
+
+# _pages/ のバンドル同期・5 言語構成・内部リンク・ガイドコード例を検証する
+node scripts/check-pages.mjs
 ```
 
 ## ライセンス

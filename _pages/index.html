@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tsuzuri (綴り) Documentation — Visual Handbook &amp; Language Reference</title>
+  <meta name="description" content="Visual handbook, quick-reference cheat sheets, and complete 152-page specification for the Tsuzuri functional programming language (v2027.1.1+stable.4).">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Tsuzuri Documentation">
+  <meta property="og:title" content="Tsuzuri (綴り) Documentation — Visual Handbook &amp; Language Reference">
+  <meta property="og:description" content="Visual handbook, quick-reference cheat sheets, and complete 152-page specification for the Tsuzuri functional programming language (v2027.1.1+stable.4).">
+  <meta property="og:url" content="https://tatsuya-midorikawa.github.io/tsuzuri-docs/">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main" id="skip-link">Skip to main content</a>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <marker id="arrow-tip" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+        <path d="M0 0L8 4L0 8Z" fill="context-stroke"/>
+      </marker>
+    </defs>
+  </svg>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-top">
+      <a class="brand-link" href="#home" id="brand-home-link">
+        <svg class="brand-mark" viewBox="0 0 512 512" fill="none" aria-hidden="true">
+          <defs>
+            <mask id="sb-lower" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+              <rect width="512" height="512" fill="white"/>
+              <path d="M208 312 304 360" stroke="black" stroke-width="80"/>
+            </mask>
+            <mask id="sb-upper" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+              <rect width="512" height="512" fill="white"/>
+              <path d="M208 152 304 200" stroke="black" stroke-width="80"/>
+            </mask>
+          </defs>
+          <rect x="16" y="16" width="480" height="480" rx="108" fill="#FBFDFF"/>
+          <rect x="17" y="17" width="478" height="478" rx="107" stroke="#DCE6F5" stroke-width="6"/>
+          <path d="M160 128 384 240Q408 256 384 272L160 384" stroke="#2459D5" stroke-width="56" stroke-linecap="round" stroke-linejoin="round" mask="url(#sb-lower)"/>
+          <path d="M352 128 128 240Q104 256 128 272L352 384" stroke="#69B8F5" stroke-width="56" stroke-linecap="round" stroke-linejoin="round" mask="url(#sb-upper)"/>
+        </svg>
+        <span>Tsuzuri Docs <span class="brand-kanji">綴り</span></span>
+      </a>
+
+      <select id="mobile-nav-select" class="mobile-only mobile-nav-select" aria-label="Select chapter"></select>
+
+      <button id="mobile-search-btn" class="icon-btn mobile-only" type="button" aria-label="Search documentation" aria-expanded="false" aria-controls="search-input">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
+          <circle cx="10.5" cy="10.5" r="6.5"/>
+          <path d="M15.5 15.5L21 21"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="sidebar-controls">
+      <div class="lang-wrap">
+        <svg class="lang-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/>
+          <path d="M2 12h20"/>
+          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+        </svg>
+        <select id="lang-select" class="lang-select" aria-label="Select display language">
+          <option value="en">English</option>
+          <option value="ja">日本語</option>
+          <option value="zh">简体中文</option>
+          <option value="ko">한국어</option>
+          <option value="es">Español</option>
+        </select>
+      </div>
+
+      <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle color theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>
+        </svg>
+      </button>
+
+      <a class="icon-btn" href="https://github.com/tatsuya-midorikawa/tsuzuri-docs" target="_blank" rel="noopener" aria-label="GitHub Repository">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/>
+        </svg>
+      </a>
+    </div>
+
+    <div class="search-box">
+      <input id="search-input" class="search-input" type="search" placeholder="Search guide, stdlib, CLI, E1012..." aria-label="Search documentation" autocomplete="off">
+      <kbd class="search-hint-kbd" aria-hidden="true">/</kbd>
+    </div>
+
+    <div class="kb-row">
+      <button id="kb-btn" class="kb-trigger" type="button">
+        <span id="kb-btn-label">Shortcuts</span> <kbd>?</kbd>
+      </button>
+      <span class="ver-tag" id="sidebar-version">v2027.1.1+stable.4</span>
+    </div>
+
+    <div id="search-hits" class="search-hits" role="region" aria-live="polite" hidden></div>
+
+    <div class="mode-tabs" role="tablist" aria-label="Documentation mode">
+      <button id="mode-tab-guide" class="mode-tab" type="button" role="tab" aria-selected="true" data-nav-mode="guide">Guide (18)</button>
+      <button id="mode-tab-ref" class="mode-tab" type="button" role="tab" aria-selected="false" data-nav-mode="ref">Reference (152)</button>
+    </div>
+
+    <nav id="nav-tree" class="nav-tree" aria-label="Chapters"></nav>
+
+    <div class="sidebar-foot">
+      <a href="https://tatsuya-midorikawa.github.io/tsuzuri-lang/" target="_blank" rel="noopener" id="foot-lang-site">Tsuzuri Home</a>
+      <a href="https://github.com/tatsuya-midorikawa/tsuzuri-lang/releases" target="_blank" rel="noopener" id="foot-releases">Releases</a>
+      <a href="https://marketplace.visualstudio.com/items?itemName=tmidorikawa.tsuzuri" target="_blank" rel="noopener" id="foot-vscode">VS Code</a>
+    </div>
+  </aside>
+
+  <main id="main" class="main-stage" tabindex="-1">
+    <div id="page-wrap" class="page-wrap">
+      <noscript>
+        <h1>Tsuzuri (綴り) Documentation</h1>
+        <p>Enable JavaScript to browse the interactive Tsuzuri Visual Handbook and 152-page Language Reference, or read the Markdown sources directly in <a href="https://github.com/tatsuya-midorikawa/tsuzuri-docs/blob/main/docs/index.md">docs/index.md on GitHub</a>.</p>
+      </noscript>
+    </div>
+  </main>
+
+  <dialog id="keys-dialog" class="keys-dialog" aria-labelledby="keys-dialog-title">
+    <form method="dialog">
+      <h2 id="keys-dialog-title">Keyboard Shortcuts</h2>
+      <table>
+        <tbody>
+          <tr>
+            <td><kbd>n</kbd><span class="mac-only"> / <kbd>Ctrl</kbd>+<kbd>N</kbd></span></td>
+            <td id="key-desc-next">Next page</td>
+          </tr>
+          <tr>
+            <td><kbd>p</kbd><span class="mac-only"> / <kbd>Ctrl</kbd>+<kbd>P</kbd></span></td>
+            <td id="key-desc-prev">Previous page</td>
+          </tr>
+          <tr>
+            <td><kbd>j</kbd></td>
+            <td id="key-desc-hnext">Next section heading</td>
+          </tr>
+          <tr>
+            <td><kbd>k</kbd></td>
+            <td id="key-desc-hprev">Previous section heading</td>
+          </tr>
+          <tr>
+            <td><kbd>t</kbd></td>
+            <td id="key-desc-home">Table of contents</td>
+          </tr>
+          <tr>
+            <td><kbd>/</kbd></td>
+            <td id="key-desc-search">Focus search box</td>
+          </tr>
+          <tr>
+            <td><kbd>?</kbd></td>
+            <td id="key-desc-help">Toggle this shortcut guide</td>
+          </tr>
+        </tbody>
+      </table>
+      <p id="key-ime-note">Single-letter shortcuts pause while an input field or IME composition is active.</p>
+      <button class="keys-close-btn" id="keys-close-btn">Close</button>
+    </form>
+  </dialog>
+
+  <script src="./spec-data.js"></script>
+  <script src="./ref-index.js"></script>
+  <script src="./guide-shared.js"></script>
+  <script src="./guide-en-ja.js"></script>
+  <script src="./guide-zh-ko-es.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
